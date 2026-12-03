@@ -1,6 +1,6 @@
 // Gerekli React hook'ları ve React Native bileşenleri
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 // İkon kütüphanesi
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -9,7 +9,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { tema } from '../sabitler/tema';
 
 // Tek bir filmi kart biçiminde gösteren yeniden kullanılabilir bileşen
-export default function FilmKarti({ film }) {
+export default function FilmKarti({ film, dokunuldugunda }) {
   // Görsel yüklenemezse yer tutucu göstermek için hata durumu
   const [gorselHatali, setGorselHatali] = useState(false);
 
@@ -22,7 +22,12 @@ export default function FilmKarti({ film }) {
   const gorselGosterilebilirMi = Boolean(film?.image) && !gorselHatali;
 
   return (
-    <View style={stiller.kart}>
+    <Pressable
+      onPress={dokunuldugunda}
+      style={({ pressed }) => [stiller.kart, pressed && stiller.kartBasili]}
+      accessibilityRole="button"
+      accessibilityLabel={`${film.title} detaylarını aç`}
+    >
       {/* Sol Bölüm: Film Afişi veya Yer Tutucu */}
       <View style={stiller.afisKapsayici}>
         {gorselGosterilebilirMi ? (
@@ -44,9 +49,12 @@ export default function FilmKarti({ film }) {
       {/* Sağ Bölüm: Film Adı, Orijinal Adı, Yayın Yılı ve Yönetmen */}
       <View style={stiller.bilgiAlani}>
         <View style={stiller.ustBilgi}>
-          <Text style={stiller.filmAdi} numberOfLines={2}>
-            {film.title}
-          </Text>
+          <View style={stiller.baslikSatiri}>
+            <Text style={stiller.filmAdi} numberOfLines={2}>
+              {film.title}
+            </Text>
+            <FontAwesome5 name="chevron-right" style={stiller.detayOku} />
+          </View>
 
           {Boolean(film.original_title) && (
             <Text style={stiller.orijinalAd} numberOfLines={1}>
@@ -73,7 +81,7 @@ export default function FilmKarti({ film }) {
           )}
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -91,6 +99,10 @@ const stiller = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
+  },
+  kartBasili: {
+    opacity: 0.82,
+    transform: [{ scale: 0.99 }],
   },
   afisKapsayici: {
     width: 84,
@@ -130,11 +142,23 @@ const stiller = StyleSheet.create({
   ustBilgi: {
     gap: 4,
   },
+  baslikSatiri: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   filmAdi: {
+    flex: 1,
     fontSize: 17,
     fontWeight: '700',
     color: tema.renkler.baslikMetni,
     lineHeight: 22,
+  },
+  detayOku: {
+    fontSize: 12,
+    color: tema.renkler.acikMetin,
+    marginTop: 5,
   },
   orijinalAd: {
     fontSize: 13,

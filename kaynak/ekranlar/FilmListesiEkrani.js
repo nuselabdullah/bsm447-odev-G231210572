@@ -25,7 +25,7 @@ import {
 } from '../yardimcilar/filmFiltrele';
 
 // 2001 ve Sonrası Studio Ghibli Filmlerini Listeleyen ve Arayan Ana Ekran
-export default function FilmListesiEkrani() {
+export default function FilmListesiEkrani({ navigation }) {
   // 1. DURUM (STATE) YÖNETİMİ
   // State içerisinde yalnızca 2001 ve sonrası filtrelenmiş filmler tutulur
   const [filmler, setFilmler] = useState([]);
@@ -78,6 +78,11 @@ export default function FilmListesiEkrani() {
   // Arama kutusunu temizleme fonksiyonu
   const aramayiTemizle = () => {
     setAramaMetni('');
+  };
+
+  // Seçilen filmi route.params ile detay ekranına aktar
+  const filmDetayiniAc = (secilenFilm) => {
+    navigation.navigate('FilmDetay', { film: secilenFilm });
   };
 
   // FlatList boş olduğunda gösterilecek bileşen
@@ -157,7 +162,12 @@ export default function FilmListesiEkrani() {
         <FlatList
           data={gosterilecekFilmler}
           keyExtractor={(film) => String(film.id)}
-          renderItem={({ item }) => <FilmKarti film={item} />}
+          renderItem={({ item }) => (
+            <FilmKarti
+              film={item}
+              dokunuldugunda={() => filmDetayiniAc(item)}
+            />
+          )}
           ListEmptyComponent={bosListeBileseni}
           contentContainerStyle={[
             stiller.listeIcerigi,

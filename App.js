@@ -2,15 +2,15 @@
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-// Film listesi ana ekranı bileşeni
-import FilmListesiEkrani from './kaynak/ekranlar/FilmListesiEkrani';
+// Uygulama navigasyon yapısı (Stack + Bottom Tab)
+import UygulamaNavigasyonu from './kaynak/navigasyon/UygulamaNavigasyonu';
 
 // Ana Uygulama Bileşeni
 export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <FilmListesiEkrani />
+      <UygulamaNavigasyonu />
     </SafeAreaProvider>
   );
 }
