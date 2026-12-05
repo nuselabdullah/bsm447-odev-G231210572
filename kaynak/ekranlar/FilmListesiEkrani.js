@@ -13,7 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 // İkon kütüphanesi
 import { FontAwesome5 } from '@expo/vector-icons';
 
-// Proje içi bileşenler, sabitler, servisler ve yardımcılar
+// Proje içi bağlam, bileşenler, sabitler, servisler ve yardımcılar
+import { useKayitlar } from '../baglam/KayitBaglami';
 import AramaKutusu from '../bilesenler/AramaKutusu';
 import FilmKarti from '../bilesenler/FilmKarti';
 import { tema } from '../sabitler/tema';
@@ -33,13 +34,15 @@ export default function FilmListesiEkrani({ navigation }) {
   const [hata, setHata] = useState(null);
   const [aramaMetni, setAramaMetni] = useState('');
 
+  // Kayıtlı filmleri küçük yer imi göstergesiyle işaretleyebilmek için bağlam
+  const { filmKayitliMiKontrol } = useKayitlar();
+
   // 2. API'DEN VERİ ÇEKME VE 2001+ FİLTRELEME
   const filmleriYukle = async () => {
     setYukleniyor(true);
     setHata(null);
 
     try {
-      // Tüm filmleri API'den çek
       const gelenTumFilmler = await filmleriGetir();
 
       // Varyant K23-b: Yalnızca 2001 ve sonrasında yayımlanan filmleri ayıkla
@@ -47,17 +50,6 @@ export default function FilmListesiEkrani({ navigation }) {
 
       // Eski filmler (2001 öncesi) state'e hiç girmez
       setFilmler(guncelFilmler);
-
-      // Filtreleme sonucunu doğrulamak için konsola yazdır
-      console.log('--- VARYANT K23-b (2001 VE SONRASI) FİLTRE SONUCU ---');
-      console.log('API toplam film sayısı:', gelenTumFilmler.length);
-      console.log(
-        `${BASLANGIC_YILI} ve sonrası kalan film sayısı:`,
-        guncelFilmler.length
-      );
-      guncelFilmler.forEach((film, sira) => {
-        console.log(`${sira + 1}. ${film.title} (${film.release_date})`);
-      });
     } catch (yakalananHata) {
       console.log('Film yükleme hatası:', yakalananHata);
       setHata('Filmler yüklenemedi. İnternet bağlantınızı kontrol edin.');
@@ -98,8 +90,14 @@ export default function FilmListesiEkrani({ navigation }) {
           : 'Gösterilecek film bulunamadı.'}
       </Text>
       {aramaYapiliyorMu && (
-        <Pressable style={stiller.temizleButon} onPress={aramayiTemizle}>
-          <Text style={stiller.temizleButonMetni}>Aramayı Temizle</Text>
+        <Pressable
+          style={({ pressed }) => [
+            stiller.birincilButon,
+            pressed && stiller.butonBasili,
+          ]}
+          onPress={aramayiTemizle}
+        >
+          <Text style={stiller.birincilButonMetni}>Aramayı Temizle</Text>
         </Pressable>
       )}
     </View>
@@ -153,8 +151,14 @@ export default function FilmListesiEkrani({ navigation }) {
           <View style={stiller.hataKutusu}>
             <FontAwesome5 name="exclamation-circle" style={stiller.hataIkon} />
             <Text style={stiller.hataMetni}>{hata}</Text>
-            <Pressable style={stiller.tekrarButon} onPress={filmleriYukle}>
-              <Text style={stiller.tekrarButonMetni}>Tekrar Dene</Text>
+            <Pressable
+              style={({ pressed }) => [
+                stiller.hataButon,
+                pressed && stiller.butonBasili,
+              ]}
+              onPress={filmleriYukle}
+            >
+              <Text style={stiller.birincilButonMetni}>Tekrar Dene</Text>
             </Pressable>
           </View>
         </View>
@@ -165,6 +169,7 @@ export default function FilmListesiEkrani({ navigation }) {
           renderItem={({ item }) => (
             <FilmKarti
               film={item}
+              kayitliMi={filmKayitliMiKontrol(item.id)}
               dokunuldugunda={() => filmDetayiniAc(item)}
             />
           )}
@@ -188,7 +193,7 @@ const stiller = StyleSheet.create({
   },
   ustBolum: {
     paddingHorizontal: tema.bosluk.orta,
-    paddingTop: tema.bosluk.kucuk,
+    paddingTop: tema.bosluk.ortaKucuk,
     paddingBottom: tema.bosluk.orta,
     backgroundColor: tema.renkler.arkaPlan,
     borderBottomWidth: 1,
@@ -198,33 +203,36 @@ const stiller = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 8,
   },
   rozet: {
     backgroundColor: tema.renkler.rozetArkaPlani,
     paddingVertical: 5,
     paddingHorizontal: 12,
-    borderRadius: 999,
+    borderRadius: tema.yaricap.tam,
   },
   rozetMetni: {
     color: tema.renkler.birincil,
-    fontSize: 12,
+    fontSize: tema.yaziBoyutu.xKucuk,
     fontWeight: '700',
   },
   sayacMetni: {
-    fontSize: 13,
+    fontSize: tema.yaziBoyutu.kucuk,
     fontWeight: '600',
     color: tema.renkler.acikMetin,
   },
   baslik: {
-    fontSize: 26,
+    fontSize: tema.yaziBoyutu.baslik,
     fontWeight: '800',
     color: tema.renkler.baslikMetni,
+    letterSpacing: -0.3,
     marginBottom: 4,
   },
   altBaslik: {
     fontSize: 14,
     color: tema.renkler.altMetin,
+    lineHeight: 20,
     marginBottom: 14,
   },
   aramaAlani: {
@@ -253,11 +261,11 @@ const stiller = StyleSheet.create({
   hataKutusu: {
     width: '100%',
     padding: tema.bosluk.orta,
-    borderRadius: 14,
+    borderRadius: tema.yaricap.buyuk,
     alignItems: 'center',
     backgroundColor: tema.renkler.hataArkaPlan,
     borderWidth: 1,
-    borderColor: '#fecaca',
+    borderColor: tema.renkler.hataSinir,
   },
   hataIkon: {
     fontSize: 28,
@@ -270,16 +278,14 @@ const stiller = StyleSheet.create({
     fontSize: tema.yaziBoyutu.normal,
     lineHeight: 22,
   },
-  tekrarButon: {
+  hataButon: {
     marginTop: 14,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 10,
+    paddingHorizontal: 20,
+    borderRadius: tema.yaricap.kucuk,
     backgroundColor: tema.renkler.hataMetin,
-  },
-  tekrarButonMetni: {
-    color: tema.renkler.beyaz,
-    fontWeight: '700',
   },
   bosDurumKutusu: {
     alignItems: 'center',
@@ -287,9 +293,9 @@ const stiller = StyleSheet.create({
     paddingVertical: tema.bosluk.buyuk,
   },
   bosIkonKutusu: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: tema.renkler.rozetArkaPlani,
     justifyContent: 'center',
     alignItems: 'center',
@@ -310,18 +316,23 @@ const stiller = StyleSheet.create({
     fontSize: 14,
     color: tema.renkler.altMetin,
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 16,
+    lineHeight: 21,
+    marginBottom: 18,
   },
-  temizleButon: {
+  birincilButon: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 10,
+    paddingHorizontal: 20,
+    borderRadius: tema.yaricap.kucuk,
     backgroundColor: tema.renkler.birincil,
   },
-  temizleButonMetni: {
+  birincilButonMetni: {
     color: tema.renkler.beyaz,
     fontSize: 14,
     fontWeight: '700',
+  },
+  butonBasili: {
+    opacity: 0.85,
   },
 });

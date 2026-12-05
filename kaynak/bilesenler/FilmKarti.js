@@ -9,7 +9,12 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { tema } from '../sabitler/tema';
 
 // Tek bir filmi kart biçiminde gösteren yeniden kullanılabilir bileşen
-export default function FilmKarti({ film, dokunuldugunda }) {
+export default function FilmKarti({
+  film,
+  dokunuldugunda,
+  kayitliMi = false,
+  cikarildiginda,
+}) {
   // Görsel yüklenemezse yer tutucu göstermek için hata durumu
   const [gorselHatali, setGorselHatali] = useState(false);
 
@@ -22,92 +27,133 @@ export default function FilmKarti({ film, dokunuldugunda }) {
   const gorselGosterilebilirMi = Boolean(film?.image) && !gorselHatali;
 
   return (
-    <Pressable
-      onPress={dokunuldugunda}
-      style={({ pressed }) => [stiller.kart, pressed && stiller.kartBasili]}
-      accessibilityRole="button"
-      accessibilityLabel={`${film.title} detaylarını aç`}
-    >
-      {/* Sol Bölüm: Film Afişi veya Yer Tutucu */}
-      <View style={stiller.afisKapsayici}>
-        {gorselGosterilebilirMi ? (
-          <Image
-            source={{ uri: film.image }}
-            style={stiller.afisGorseli}
-            resizeMode="cover"
-            onError={() => setGorselHatali(true)}
-            accessibilityLabel={`${film.title} film afişi`}
-          />
-        ) : (
-          <View style={stiller.yerTutucu}>
-            <FontAwesome5 name="film" style={stiller.yerTutucuIkon} />
-            <Text style={stiller.yerTutucuMetni}>Afiş Yok</Text>
-          </View>
-        )}
-      </View>
-
-      {/* Sağ Bölüm: Film Adı, Orijinal Adı, Yayın Yılı ve Yönetmen */}
-      <View style={stiller.bilgiAlani}>
-        <View style={stiller.ustBilgi}>
-          <View style={stiller.baslikSatiri}>
-            <Text style={stiller.filmAdi} numberOfLines={2}>
-              {film.title}
-            </Text>
-            <FontAwesome5 name="chevron-right" style={stiller.detayOku} />
-          </View>
-
-          {Boolean(film.original_title) && (
-            <Text style={stiller.orijinalAd} numberOfLines={1}>
-              {film.original_title}
-            </Text>
-          )}
-        </View>
-
-        <View style={stiller.altBilgiSatiri}>
-          {/* Yayın Yılı Rozeti */}
-          <View style={stiller.yilRozeti}>
-            <FontAwesome5 name="calendar-alt" style={stiller.yilIkon} />
-            <Text style={stiller.yilMetni}>{film.release_date}</Text>
-          </View>
-
-          {/* Yönetmen Bilgisi */}
-          {Boolean(film.director) && (
-            <View style={stiller.yonetmenSatiri}>
-              <FontAwesome5 name="user" style={stiller.yonetmenIkon} />
-              <Text style={stiller.yonetmenMetni} numberOfLines={1}>
-                {film.director}
-              </Text>
+    <View style={stiller.kart}>
+      <Pressable
+        onPress={dokunuldugunda}
+        style={({ pressed }) => [
+          stiller.icerikSatiri,
+          pressed && stiller.kartBasili,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={`${film.title} detaylarını aç`}
+      >
+        {/* Sol Bölüm: Film Afişi veya Yer Tutucu */}
+        <View style={stiller.afisKapsayici}>
+          {gorselGosterilebilirMi ? (
+            <Image
+              source={{ uri: film.image }}
+              style={stiller.afisGorseli}
+              resizeMode="cover"
+              onError={() => setGorselHatali(true)}
+              accessibilityLabel={`${film.title} film afişi`}
+            />
+          ) : (
+            <View style={stiller.yerTutucu}>
+              <FontAwesome5 name="film" style={stiller.yerTutucuIkon} />
+              <Text style={stiller.yerTutucuMetni}>Afiş Yok</Text>
             </View>
           )}
         </View>
-      </View>
-    </Pressable>
+
+        {/* Sağ Bölüm: Film Adı, Orijinal Adı, Yayın Yılı, Puan ve Yönetmen */}
+        <View style={stiller.bilgiAlani}>
+          <View style={stiller.ustBilgi}>
+            <View style={stiller.baslikSatiri}>
+              <Text style={stiller.filmAdi} numberOfLines={2}>
+                {film.title}
+              </Text>
+
+              <View style={stiller.sagIkonGrubu}>
+                {kayitliMi && !cikarildiginda && (
+                  <FontAwesome5
+                    name="bookmark"
+                    style={stiller.kayitliIkon}
+                    solid
+                  />
+                )}
+                <FontAwesome5 name="chevron-right" style={stiller.detayOku} />
+              </View>
+            </View>
+
+            {Boolean(film.original_title) && (
+              <Text style={stiller.orijinalAd} numberOfLines={1}>
+                {film.original_title}
+              </Text>
+            )}
+          </View>
+
+          <View style={stiller.altBilgiAlani}>
+            <View style={stiller.rozetSatiri}>
+              {/* Yayın Yılı Rozeti */}
+              <View style={stiller.yilRozeti}>
+                <FontAwesome5 name="calendar-alt" style={stiller.yilIkon} />
+                <Text style={stiller.yilMetni}>{film.release_date}</Text>
+              </View>
+
+              {/* Rotten Tomatoes Puan Rozeti */}
+              {Boolean(film.rt_score) && (
+                <View style={stiller.puanRozeti}>
+                  <FontAwesome5 name="star" style={stiller.puanIkon} solid />
+                  <Text style={stiller.puanMetni}>{film.rt_score}</Text>
+                </View>
+              )}
+            </View>
+
+            {/* Yönetmen Bilgisi */}
+            {Boolean(film.director) && (
+              <View style={stiller.yonetmenSatiri}>
+                <FontAwesome5 name="user" style={stiller.yonetmenIkon} />
+                <Text style={stiller.yonetmenMetni} numberOfLines={1}>
+                  {film.director}
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </Pressable>
+
+      {/* Kaydedilenler ekranında gösterilen tutarlı Çıkar butonu */}
+      {Boolean(cikarildiginda) && (
+        <View style={stiller.aksiyonAlani}>
+          <Pressable
+            onPress={cikarildiginda}
+            style={({ pressed }) => [
+              stiller.cikarButonu,
+              pressed && stiller.butonBasili,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`${film.title} filmini kaydedilenlerden çıkar`}
+          >
+            <FontAwesome5 name="trash-alt" style={stiller.cikarIkon} />
+            <Text style={stiller.cikarMetni}>Kaydedilenlerden Çıkar</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
   );
 }
 
 const stiller = StyleSheet.create({
   kart: {
-    flexDirection: 'row',
     backgroundColor: tema.renkler.kart,
-    borderRadius: 16,
+    borderRadius: tema.yaricap.buyuk,
     borderWidth: 1,
     borderColor: tema.renkler.sinir,
-    padding: 12,
-    marginBottom: 12,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    marginBottom: tema.bosluk.ortaKucuk,
+    overflow: 'hidden',
+    ...tema.golge.kart,
+  },
+  icerikSatiri: {
+    flexDirection: 'row',
+    padding: tema.bosluk.ortaKucuk,
   },
   kartBasili: {
-    opacity: 0.82,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.85,
   },
   afisKapsayici: {
-    width: 84,
-    height: 122,
-    borderRadius: 12,
+    width: 80,
+    height: 116,
+    borderRadius: tema.yaricap.kucuk,
     overflow: 'hidden',
     backgroundColor: tema.renkler.yerTutucuArkaPlan,
     marginRight: 14,
@@ -124,7 +170,7 @@ const stiller = StyleSheet.create({
     backgroundColor: tema.renkler.yerTutucuArkaPlan,
   },
   yerTutucuIkon: {
-    fontSize: 22,
+    fontSize: 20,
     color: tema.renkler.yerTutucuIkon,
     marginBottom: 6,
   },
@@ -136,11 +182,12 @@ const stiller = StyleSheet.create({
   },
   bilgiAlani: {
     flex: 1,
+    minWidth: 0,
     justifyContent: 'space-between',
     paddingVertical: 2,
   },
   ustBilgi: {
-    gap: 4,
+    gap: 3,
   },
   baslikSatiri: {
     flexDirection: 'row',
@@ -150,42 +197,74 @@ const stiller = StyleSheet.create({
   },
   filmAdi: {
     flex: 1,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     color: tema.renkler.baslikMetni,
-    lineHeight: 22,
+    lineHeight: 21,
+  },
+  sagIkonGrubu: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  kayitliIkon: {
+    fontSize: 13,
+    color: tema.renkler.birincil,
   },
   detayOku: {
     fontSize: 12,
     color: tema.renkler.acikMetin,
-    marginTop: 5,
   },
   orijinalAd: {
-    fontSize: 13,
+    fontSize: tema.yaziBoyutu.kucuk,
     color: tema.renkler.acikMetin,
   },
-  altBilgiSatiri: {
-    gap: 8,
+  altBilgiAlani: {
+    gap: 7,
     marginTop: 10,
+  },
+  rozetSatiri: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
   },
   yilRozeti: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     backgroundColor: tema.renkler.rozetArkaPlani,
     paddingVertical: 4,
     paddingHorizontal: 10,
-    borderRadius: 999,
-    gap: 6,
+    borderRadius: tema.yaricap.tam,
+    gap: 5,
   },
   yilIkon: {
-    fontSize: 12,
+    fontSize: 11,
     color: tema.renkler.birincil,
   },
   yilMetni: {
-    fontSize: 13,
+    fontSize: tema.yaziBoyutu.xKucuk,
     fontWeight: '700',
     color: tema.renkler.birincil,
+  },
+  puanRozeti: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: tema.renkler.vurguArkaPlan,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+    borderRadius: tema.yaricap.tam,
+    gap: 5,
+  },
+  puanIkon: {
+    fontSize: 10,
+    color: tema.renkler.vurgu,
+  },
+  puanMetni: {
+    fontSize: tema.yaziBoyutu.xKucuk,
+    fontWeight: '700',
+    color: tema.renkler.vurgu,
   },
   yonetmenSatiri: {
     flexDirection: 'row',
@@ -198,7 +277,38 @@ const stiller = StyleSheet.create({
   },
   yonetmenMetni: {
     flex: 1,
-    fontSize: 13,
+    fontSize: tema.yaziBoyutu.kucuk,
     color: tema.renkler.altMetin,
+  },
+  aksiyonAlani: {
+    borderTopWidth: 1,
+    borderTopColor: tema.renkler.sinir,
+    paddingHorizontal: tema.bosluk.ortaKucuk,
+    paddingVertical: 8,
+    backgroundColor: tema.renkler.arkaPlan,
+  },
+  cikarButonu: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 38,
+    borderRadius: tema.yaricap.kucuk,
+    backgroundColor: tema.renkler.hataArkaPlan,
+    borderWidth: 1,
+    borderColor: tema.renkler.hataSinir,
+    paddingHorizontal: 12,
+  },
+  cikarIkon: {
+    fontSize: 13,
+    color: tema.renkler.hataMetin,
+  },
+  cikarMetni: {
+    fontSize: tema.yaziBoyutu.kucuk,
+    fontWeight: '700',
+    color: tema.renkler.hataMetin,
+  },
+  butonBasili: {
+    opacity: 0.8,
   },
 });

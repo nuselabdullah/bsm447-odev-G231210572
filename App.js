@@ -2,15 +2,18 @@
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-// Uygulama navigasyon yapısı (Stack + Bottom Tab)
+// Kaydedilen filmler bağlam sağlayıcısı ve uygulama navigasyonu
+import { KayitSaglayici } from './kaynak/baglam/KayitBaglami';
 import UygulamaNavigasyonu from './kaynak/navigasyon/UygulamaNavigasyonu';
 
 // Ana Uygulama Bileşeni
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <UygulamaNavigasyonu />
+      <KayitSaglayici>
+        <StatusBar style="dark" />
+        <UygulamaNavigasyonu />
+      </KayitSaglayici>
     </SafeAreaProvider>
   );
 }

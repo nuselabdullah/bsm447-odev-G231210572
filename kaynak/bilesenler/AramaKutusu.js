@@ -1,4 +1,5 @@
-// Gerekli React Native bileşenleri
+// Gerekli React hook ve React Native bileşenleri
+import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 // İkon kütüphanesi
@@ -14,18 +15,24 @@ export default function AramaKutusu({
   temizle,
   yerTutucuMetin = 'Film adına göre ara...',
 }) {
+  const [odakliMi, setOdakliMi] = useState(false);
   const metinVarMi = deger.length > 0;
 
   return (
-    <View style={stiller.kapsayici}>
+    <View style={[stiller.kapsayici, odakliMi && stiller.kapsayiciOdakli]}>
       {/* Sol Arama İkonu */}
-      <FontAwesome5 name="search" style={stiller.aramaIkonu} />
+      <FontAwesome5
+        name="search"
+        style={[stiller.aramaIkonu, odakliMi && stiller.aramaIkonuOdakli]}
+      />
 
       {/* Metin Giriş Alanı (TextInput) */}
       <TextInput
         style={stiller.girisAlani}
         value={deger}
         onChangeText={degistiginde}
+        onFocus={() => setOdakliMi(true)}
+        onBlur={() => setOdakliMi(false)}
         placeholder={yerTutucuMetin}
         placeholderTextColor={tema.renkler.acikMetin}
         autoCapitalize="none"
@@ -37,7 +44,10 @@ export default function AramaKutusu({
       {/* Metin Yazıldığında Görünecek Temizle Butonu */}
       {metinVarMi && (
         <Pressable
-          style={stiller.temizleButonu}
+          style={({ pressed }) => [
+            stiller.temizleButonu,
+            pressed && stiller.basili,
+          ]}
           onPress={temizle}
           hitSlop={8}
           accessibilityRole="button"
@@ -55,27 +65,29 @@ const stiller = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: tema.renkler.girisArkaPlani,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: tema.renkler.sinir,
-    borderRadius: 14,
+    borderRadius: tema.yaricap.orta,
     paddingHorizontal: 14,
-    height: 48,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    minHeight: 48,
+    ...tema.golge.kart,
+  },
+  kapsayiciOdakli: {
+    borderColor: tema.renkler.birincil,
   },
   aramaIkonu: {
     fontSize: 15,
     color: tema.renkler.acikMetin,
     marginRight: 10,
   },
+  aramaIkonuOdakli: {
+    color: tema.renkler.birincil,
+  },
   girisAlani: {
     flex: 1,
-    fontSize: 15,
+    fontSize: tema.yaziBoyutu.normal,
     color: tema.renkler.baslikMetni,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   temizleButonu: {
     marginLeft: 8,
@@ -84,5 +96,8 @@ const stiller = StyleSheet.create({
   temizleIkonu: {
     fontSize: 18,
     color: tema.renkler.acikMetin,
+  },
+  basili: {
+    opacity: 0.7,
   },
 });
