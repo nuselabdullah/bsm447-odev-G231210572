@@ -23,6 +23,9 @@ export default function KaydedilenlerEkrani({ navigation }) {
     kaydedilenFilmler,
     kaydedilenSayisi,
     kayitlarYukleniyor,
+    kayitHatasi,
+    kayitlariYenidenYukle,
+    kayitHatasiniTemizle,
     filmCikar,
   } = useKayitlar();
 
@@ -55,6 +58,10 @@ export default function KaydedilenlerEkrani({ navigation }) {
     </View>
   );
 
+  // Okuma hatası oluştuğunda ve liste boşsa tam ekran hata + Tekrar Dene göster
+  const okumaHatasiEkraniGoster =
+    Boolean(kayitHatasi) && kaydedilenFilmler.length === 0;
+
   return (
     <SafeAreaView style={stiller.kapsayici} edges={['top', 'left', 'right']}>
       {/* Sabit Üst Başlık (FilmListesiEkrani ile aynı tasarım dili) */}
@@ -64,7 +71,7 @@ export default function KaydedilenlerEkrani({ navigation }) {
             <Text style={stiller.rozetMetni}>BSM447 · Koleksiyon</Text>
           </View>
 
-          {!kayitlarYukleniyor && (
+          {!kayitlarYukleniyor && !okumaHatasiEkraniGoster && (
             <Text style={stiller.sayacMetni}>{kaydedilenSayisi} kayıtlı film</Text>
           )}
         </View>
@@ -75,11 +82,43 @@ export default function KaydedilenlerEkrani({ navigation }) {
         </Text>
       </View>
 
-      {/* Yükleniyor veya Kayıt Listesi */}
+      {/* Liste doluyken oluşan depolama yazma/silme hatası uyarı bandı */}
+      {Boolean(kayitHatasi) && !okumaHatasiEkraniGoster && (
+        <View style={stiller.uyariBandi}>
+          <FontAwesome5 name="exclamation-triangle" style={stiller.uyariIkon} />
+          <Text style={stiller.uyariMetni}>{kayitHatasi}</Text>
+          <Pressable
+            onPress={kayitHatasiniTemizle}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Uyarıyı kapat"
+          >
+            <FontAwesome5 name="times" style={stiller.uyariKapat} />
+          </Pressable>
+        </View>
+      )}
+
+      {/* Yükleniyor / Depolama Okuma Hatası / Kayıt Listesi */}
       {kayitlarYukleniyor ? (
         <View style={stiller.merkezDurum}>
           <ActivityIndicator size="large" color={tema.renkler.birincil} />
           <Text style={stiller.durumMetni}>Kayıtlar okunuyor...</Text>
+        </View>
+      ) : okumaHatasiEkraniGoster ? (
+        <View style={stiller.merkezDurum}>
+          <View style={stiller.hataKutusu}>
+            <FontAwesome5 name="exclamation-circle" style={stiller.hataIkon} />
+            <Text style={stiller.hataMetni}>{kayitHatasi}</Text>
+            <Pressable
+              style={({ pressed }) => [
+                stiller.tekrarDeneButon,
+                pressed && stiller.butonBasili,
+              ]}
+              onPress={kayitlariYenidenYukle}
+            >
+              <Text style={stiller.tekrarDeneMetni}>Tekrar Dene</Text>
+            </Pressable>
+          </View>
         </View>
       ) : (
         <FlatList
@@ -153,6 +192,33 @@ const stiller = StyleSheet.create({
     color: tema.renkler.altMetin,
     lineHeight: 20,
   },
+  uyariBandi: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: tema.bosluk.orta,
+    marginTop: tema.bosluk.ortaKucuk,
+    backgroundColor: tema.renkler.hataArkaPlan,
+    borderWidth: 1,
+    borderColor: tema.renkler.hataSinir,
+    borderRadius: tema.yaricap.kucuk,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  uyariIkon: {
+    fontSize: 15,
+    color: tema.renkler.hataMetin,
+  },
+  uyariMetni: {
+    flex: 1,
+    fontSize: tema.yaziBoyutu.kucuk,
+    color: tema.renkler.hataMetin,
+    lineHeight: 19,
+  },
+  uyariKapat: {
+    fontSize: 14,
+    color: tema.renkler.hataMetin,
+  },
   listeIcerigi: {
     paddingHorizontal: tema.bosluk.orta,
     paddingTop: tema.bosluk.orta,
@@ -172,6 +238,40 @@ const stiller = StyleSheet.create({
     marginTop: 12,
     fontSize: tema.yaziBoyutu.normal,
     color: tema.renkler.altMetin,
+  },
+  hataKutusu: {
+    width: '100%',
+    padding: tema.bosluk.orta,
+    borderRadius: tema.yaricap.buyuk,
+    alignItems: 'center',
+    backgroundColor: tema.renkler.hataArkaPlan,
+    borderWidth: 1,
+    borderColor: tema.renkler.hataSinir,
+  },
+  hataIkon: {
+    fontSize: 28,
+    color: tema.renkler.hataMetin,
+    marginBottom: 8,
+  },
+  hataMetni: {
+    ...tema.ortakMetin,
+    color: tema.renkler.hataMetin,
+    fontSize: tema.yaziBoyutu.normal,
+    lineHeight: 22,
+  },
+  tekrarDeneButon: {
+    marginTop: 14,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: tema.yaricap.kucuk,
+    backgroundColor: tema.renkler.hataMetin,
+  },
+  tekrarDeneMetni: {
+    color: tema.renkler.beyaz,
+    fontSize: 14,
+    fontWeight: '700',
   },
   bosDurumKutusu: {
     alignItems: 'center',

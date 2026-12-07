@@ -23,8 +23,10 @@ export default function FilmKarti({
     setGorselHatali(false);
   }, [film?.image]);
 
-  // Afiş adresi geçerli mi ve yükleme hatası oluşmadı mı kontrol et
-  const gorselGosterilebilirMi = Boolean(film?.image) && !gorselHatali;
+  // Afiş adresi geçerli bir metin mi ve yükleme hatası oluşmadı mı kontrol et
+  const gecerliGorselAdresi =
+    typeof film?.image === 'string' && film.image.trim().length > 0;
+  const gorselGosterilebilirMi = gecerliGorselAdresi && !gorselHatali;
 
   return (
     <View style={stiller.kart}>

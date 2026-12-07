@@ -32,16 +32,22 @@ export default function FilmDetayEkrani({ route, navigation }) {
   const afisGenisligi = Math.min(200, Math.max(150, ekranGenisligi * 0.48));
   const afisYuksekligi = Math.round(afisGenisligi * 1.45);
 
-  // Kalıcı kayıt bağlamı (AsyncStorage + anlık sekme rozeti güncellemesi)
-  const { filmKayitliMiKontrol, kayitDurumunuDegistir } = useKayitlar();
+  // Kalıcı kayıt bağlamı (AsyncStorage + anlık sekme rozeti güncellemesi + hata yönetimi)
+  const {
+    filmKayitliMiKontrol,
+    kayitDurumunuDegistir,
+    kayitHatasi,
+    kayitHatasiniTemizle,
+  } = useKayitlar();
 
   // Afiş görseli yüklenemezse yer tutucu göstermek için durum
   const [gorselHatali, setGorselHatali] = useState(false);
 
-  // Farklı bir film açıldığında görsel hata durumunu sıfırla
+  // Farklı bir film açıldığında görsel ve eski kayıt hata durumunu sıfırla
   useEffect(() => {
     setGorselHatali(false);
-  }, [film?.image]);
+    kayitHatasiniTemizle();
+  }, [film?.id, film?.image, kayitHatasiniTemizle]);
 
   // Film verisi aktarılmadıysa güvenli geri dönüş ekranı göster
   if (!film) {
@@ -67,7 +73,9 @@ export default function FilmDetayEkrani({ route, navigation }) {
     film.running_time
   );
   const yesilRozetGoster = yuksekPuanRozetiGosterilmeliMi(film.rt_score);
-  const gorselGosterilebilirMi = Boolean(film.image) && !gorselHatali;
+  const gecerliGorselAdresi =
+    typeof film.image === 'string' && film.image.trim().length > 0;
+  const gorselGosterilebilirMi = gecerliGorselAdresi && !gorselHatali;
   const kayitliMi = filmKayitliMiKontrol(film.id);
 
   // Kaydet / Kaydedilenlerden Çıkar butonuna basıldığında çalışır
@@ -155,6 +163,25 @@ export default function FilmDetayEkrani({ route, navigation }) {
             {kayitliMi ? 'Kaydedildi · Çıkar' : 'Kaydet'}
           </Text>
         </Pressable>
+
+        {/* AsyncStorage Yazma Hatası Uyarı Bandı */}
+        {Boolean(kayitHatasi) && (
+          <View style={stiller.depolamaHataKutusu}>
+            <FontAwesome5
+              name="exclamation-triangle"
+              style={stiller.depolamaHataIkon}
+            />
+            <Text style={stiller.depolamaHataMetni}>{kayitHatasi}</Text>
+            <Pressable
+              onPress={kayitHatasiniTemizle}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Hata mesajını kapat"
+            >
+              <FontAwesome5 name="times" style={stiller.depolamaHataKapat} />
+            </Pressable>
+          </View>
+        )}
 
         {/* Temel Bilgiler Kartı (Yayın Yılı, Süre, Puan ve Yönetmen) */}
         <View style={stiller.bilgiKarti}>
@@ -336,6 +363,31 @@ const stiller = StyleSheet.create({
   kayitliButonMetin: {
     fontSize: tema.yaziBoyutu.normal,
     fontWeight: '700',
+    color: tema.renkler.hataMetin,
+  },
+  depolamaHataKutusu: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: tema.renkler.hataArkaPlan,
+    borderWidth: 1,
+    borderColor: tema.renkler.hataSinir,
+    borderRadius: tema.yaricap.kucuk,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  depolamaHataIkon: {
+    fontSize: 15,
+    color: tema.renkler.hataMetin,
+  },
+  depolamaHataMetni: {
+    flex: 1,
+    fontSize: tema.yaziBoyutu.kucuk,
+    color: tema.renkler.hataMetin,
+    lineHeight: 19,
+  },
+  depolamaHataKapat: {
+    fontSize: 14,
     color: tema.renkler.hataMetin,
   },
   bilgiKarti: {

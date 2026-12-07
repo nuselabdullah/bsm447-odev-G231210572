@@ -1,5 +1,5 @@
 // Gerekli React hook'ları ve React Native bileşenleri
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -18,7 +18,10 @@ import { useKayitlar } from '../baglam/KayitBaglami';
 import AramaKutusu from '../bilesenler/AramaKutusu';
 import FilmKarti from '../bilesenler/FilmKarti';
 import { tema } from '../sabitler/tema';
-import { filmleriGetir } from '../servisler/ghibliServisi';
+import {
+  filmleriGetir,
+  VARSAYILAN_AG_HATASI,
+} from '../servisler/ghibliServisi';
 import {
   BASLANGIC_YILI,
   filmleriAdaGoreAra,
@@ -37,8 +40,18 @@ export default function FilmListesiEkrani({ navigation }) {
   // Kayıtlı filmleri küçük yer imi göstergesiyle işaretleyebilmek için bağlam
   const { filmKayitliMiKontrol } = useKayitlar();
 
+  // Bileşen kapatıldıktan sonra geç dönen isteklerin state güncellemesini önler
+  const bilesenAktifRef = useRef(true);
+
+  useEffect(() => {
+    bilesenAktifRef.current = true;
+    return () => {
+      bilesenAktifRef.current = false;
+    };
+  }, []);
+
   // 2. API'DEN VERİ ÇEKME VE 2001+ FİLTRELEME
-  const filmleriYukle = async () => {
+  const filmleriYukle = useCallback(async () => {
     setYukleniyor(true);
     setHata(null);
 
@@ -48,20 +61,26 @@ export default function FilmListesiEkrani({ navigation }) {
       // Varyant K23-b: Yalnızca 2001 ve sonrasında yayımlanan filmleri ayıkla
       const guncelFilmler = ikiBinBirVeSonrasiFilmleriFiltrele(gelenTumFilmler);
 
-      // Eski filmler (2001 öncesi) state'e hiç girmez
-      setFilmler(guncelFilmler);
+      if (bilesenAktifRef.current) {
+        // Eski filmler (2001 öncesi) state'e hiç girmez
+        setFilmler(guncelFilmler);
+      }
     } catch (yakalananHata) {
       console.log('Film yükleme hatası:', yakalananHata);
-      setHata('Filmler yüklenemedi. İnternet bağlantınızı kontrol edin.');
+      if (bilesenAktifRef.current) {
+        setHata(yakalananHata?.message || VARSAYILAN_AG_HATASI);
+      }
     } finally {
-      setYukleniyor(false);
+      if (bilesenAktifRef.current) {
+        setYukleniyor(false);
+      }
     }
-  };
+  }, []);
 
   // Ekran ilk açıldığında yalnızca 1 kez API'den verileri çek
   useEffect(() => {
     filmleriYukle();
-  }, []);
+  }, [filmleriYukle]);
 
   // 3. ARAMA FİLTRELEMESİ (2001+ filtrelenmiş liste üzerinde çalışır)
   const gosterilecekFilmler = filmleriAdaGoreAra(filmler, aramaMetni);
@@ -87,9 +106,9 @@ export default function FilmListesiEkrani({ navigation }) {
       <Text style={stiller.bosAciklama}>
         {aramaYapiliyorMu
           ? `"${aramaMetni.trim()}" aramasıyla eşleşen ${BASLANGIC_YILI} ve sonrası bir film bulunamadı.`
-          : 'Gösterilecek film bulunamadı.'}
+          : `Gösterilecek ${BASLANGIC_YILI} ve sonrası film bulunamadı.`}
       </Text>
-      {aramaYapiliyorMu && (
+      {aramaYapiliyorMu ? (
         <Pressable
           style={({ pressed }) => [
             stiller.birincilButon,
@@ -98,6 +117,16 @@ export default function FilmListesiEkrani({ navigation }) {
           onPress={aramayiTemizle}
         >
           <Text style={stiller.birincilButonMetni}>Aramayı Temizle</Text>
+        </Pressable>
+      ) : (
+        <Pressable
+          style={({ pressed }) => [
+            stiller.birincilButon,
+            pressed && stiller.butonBasili,
+          ]}
+          onPress={filmleriYukle}
+        >
+          <Text style={stiller.birincilButonMetni}>Tekrar Dene</Text>
         </Pressable>
       )}
     </View>
