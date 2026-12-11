@@ -27,9 +27,11 @@ export function KayitSaglayici({ children }) {
   const [kayitlarYukleniyor, setKayitlarYukleniyor] = useState(true);
   const [kayitHatasi, setKayitHatasi] = useState(null);
 
-  // Hızlı art arda dokunmalarda aynı filmin iki kez eklenmesini önleyen referans
+  // Anlık liste referansı, ilk yükleme sözü ve sıralı yazma kuyruğu (yarış durumunu önler)
   const guncelListeRef = useRef([]);
   const bilesenAktifRef = useRef(true);
+  const ilkYuklemeSozuRef = useRef(null);
+  const yazmaKuyruguRef = useRef(Promise.resolve());
 
   useEffect(() => {
     bilesenAktifRef.current = true;
@@ -43,10 +45,12 @@ export function KayitSaglayici({ children }) {
     setKayitlarYukleniyor(true);
     setKayitHatasi(null);
 
-    const sonuc = await kayitliFilmleriOku();
+    const okumaSozu = kayitliFilmleriOku();
+    ilkYuklemeSozuRef.current = okumaSozu;
+    const sonuc = await okumaSozu;
 
     if (!bilesenAktifRef.current) {
-      return;
+      return sonuc;
     }
 
     if (sonuc.basarili) {
@@ -58,6 +62,7 @@ export function KayitSaglayici({ children }) {
     }
 
     setKayitlarYukleniyor(false);
+    return sonuc;
   }, []);
 
   // Uygulama ilk açıldığında AsyncStorage'daki gerçek kayıtları oku
@@ -70,69 +75,79 @@ export function KayitSaglayici({ children }) {
     setKayitHatasi(null);
   }, []);
 
+  // Tüm kayıt değişikliklerini sıraya koyarak AsyncStorage ile sekme rozetini %100 senkron tut
+  const siraliKayitIslemiCalistir = useCallback(
+    (islemFonksiyonu, hataMesaji) => {
+      const sonucSozu = yazmaKuyruguRef.current.then(async () => {
+        // İlk AsyncStorage okuması bitmediyse eski kayıtları ezmemek için bekle
+        if (ilkYuklemeSozuRef.current) {
+          await ilkYuklemeSozuRef.current;
+        }
+
+        const oncekiListe = guncelListeRef.current;
+        const { yeniListe, degistiMi } = islemFonksiyonu(oncekiListe);
+
+        if (!degistiMi) {
+          return false;
+        }
+
+        if (bilesenAktifRef.current) {
+          setKayitHatasi(null);
+          // Ekrandaki listeyi ve sekme rozetini anında güncelle
+          guncelListeRef.current = yeniListe;
+          setKaydedilenFilmler(yeniListe);
+        }
+
+        // Ardından AsyncStorage'a kalıcı olarak yaz; başarısızsa tutarlılık için geri al
+        const yazmaSonucu = await kayitliFilmleriYaz(yeniListe);
+
+        if (!yazmaSonucu.basarili) {
+          if (bilesenAktifRef.current) {
+            guncelListeRef.current = oncekiListe;
+            setKaydedilenFilmler(oncekiListe);
+            setKayitHatasi(hataMesaji);
+          }
+          return false;
+        }
+
+        return true;
+      });
+
+      // Kuyruğun bir hata yüzünden kilitlenmesini önle
+      yazmaKuyruguRef.current = sonucSozu.catch(() => {});
+      return sonucSozu;
+    },
+    []
+  );
+
   // Yeni film kaydet (API id alanına göre tekrar kayıt engellenir, yazma hatasında geri alınır)
-  const filmKaydet = useCallback(async (film) => {
-    const oncekiListe = guncelListeRef.current;
-    const { yeniListe, eklendiMi } = listeyeFilmEkle(oncekiListe, film);
-
-    if (!eklendiMi) {
-      return false;
-    }
-
-    setKayitHatasi(null);
-
-    // Önce ekrandaki listeyi ve sekme rozetini anında güncelle
-    guncelListeRef.current = yeniListe;
-    setKaydedilenFilmler(yeniListe);
-
-    // Ardından AsyncStorage'a kalıcı olarak yaz; başarısızsa tutarlılık için geri al
-    const yazmaSonucu = await kayitliFilmleriYaz(yeniListe);
-
-    if (!yazmaSonucu.basarili) {
-      if (bilesenAktifRef.current) {
-        guncelListeRef.current = oncekiListe;
-        setKaydedilenFilmler(oncekiListe);
-        setKayitHatasi(
-          'Film kaydedilemedi. Lütfen cihaz depolama alanınızı kontrol edip tekrar deneyin.'
-        );
-      }
-      return false;
-    }
-
-    return true;
-  }, []);
+  const filmKaydet = useCallback(
+    (film) =>
+      siraliKayitIslemiCalistir(
+        (oncekiListe) => {
+          const { yeniListe, eklendiMi } = listeyeFilmEkle(oncekiListe, film);
+          return { yeniListe, degistiMi: eklendiMi };
+        },
+        'Film kaydedilemedi. Lütfen cihaz depolama alanınızı kontrol edip tekrar deneyin.'
+      ),
+    [siraliKayitIslemiCalistir]
+  );
 
   // Kaydedilen filmi id alanına göre çıkar (yazma hatasında önceki liste geri yüklenir)
-  const filmCikar = useCallback(async (filmId) => {
-    const oncekiListe = guncelListeRef.current;
-    const { yeniListe, cikarildiMi } = listedenFilmCikar(oncekiListe, filmId);
-
-    if (!cikarildiMi) {
-      return false;
-    }
-
-    setKayitHatasi(null);
-
-    // Önce ekrandaki listeyi ve sekme rozetini anında güncelle
-    guncelListeRef.current = yeniListe;
-    setKaydedilenFilmler(yeniListe);
-
-    // Ardından güncel listeyi AsyncStorage'a yaz; başarısızsa geri al
-    const yazmaSonucu = await kayitliFilmleriYaz(yeniListe);
-
-    if (!yazmaSonucu.basarili) {
-      if (bilesenAktifRef.current) {
-        guncelListeRef.current = oncekiListe;
-        setKaydedilenFilmler(oncekiListe);
-        setKayitHatasi(
-          'Film kaydedilenlerden çıkarılamadı. Lütfen tekrar deneyin.'
-        );
-      }
-      return false;
-    }
-
-    return true;
-  }, []);
+  const filmCikar = useCallback(
+    (filmId) =>
+      siraliKayitIslemiCalistir(
+        (oncekiListe) => {
+          const { yeniListe, cikarildiMi } = listedenFilmCikar(
+            oncekiListe,
+            filmId
+          );
+          return { yeniListe, degistiMi: cikarildiMi };
+        },
+        'Film kaydedilenlerden çıkarılamadı. Lütfen tekrar deneyin.'
+      ),
+    [siraliKayitIslemiCalistir]
+  );
 
   // Verilen film id'sinin kayıtlı olup olmadığını sorgula
   const filmKayitliMiKontrol = useCallback(
@@ -145,6 +160,10 @@ export function KayitSaglayici({ children }) {
     async (film) => {
       if (!film || !film.id) {
         return false;
+      }
+
+      if (ilkYuklemeSozuRef.current) {
+        await ilkYuklemeSozuRef.current;
       }
 
       if (filmKayitliMi(guncelListeRef.current, film.id)) {

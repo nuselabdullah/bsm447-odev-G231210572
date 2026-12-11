@@ -191,7 +191,7 @@ export default function FilmDetayEkrani({ route, navigation }) {
               <FontAwesome5 name="calendar-alt" style={stiller.bilgiIkon} />
               <Text style={stiller.bilgiEtiketi}>Yayın Yılı</Text>
               <Text style={stiller.bilgiDegeri} numberOfLines={1}>
-                {film.release_date}
+                {film.release_date || 'Bilinmiyor'}
               </Text>
             </View>
 
@@ -209,7 +209,7 @@ export default function FilmDetayEkrani({ route, navigation }) {
               <FontAwesome5 name="star" style={stiller.puanIkon} solid />
               <Text style={stiller.bilgiEtiketi}>Puan (RT)</Text>
               <Text style={stiller.bilgiDegeri} numberOfLines={1}>
-                {film.rt_score} / 100
+                {film.rt_score ? `${film.rt_score} / 100` : 'Bilinmiyor'}
               </Text>
             </View>
           </View>
@@ -221,7 +221,9 @@ export default function FilmDetayEkrani({ route, navigation }) {
             </View>
             <View style={stiller.yonetmenMetinAlani}>
               <Text style={stiller.bilgiEtiketi}>Yönetmen</Text>
-              <Text style={stiller.yonetmenAdi}>{film.director}</Text>
+              <Text style={stiller.yonetmenAdi}>
+                {film.director || 'Bilinmiyor'}
+              </Text>
             </View>
           </View>
         </View>
@@ -232,7 +234,9 @@ export default function FilmDetayEkrani({ route, navigation }) {
             <FontAwesome5 name="align-left" style={stiller.bolumIkon} />
             <Text style={stiller.bolumBasligi}>Film Özeti</Text>
           </View>
-          <Text style={stiller.aciklamaMetni}>{film.description}</Text>
+          <Text style={stiller.aciklamaMetni}>
+            {film.description || 'Bu film için açıklama bulunmuyor.'}
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -406,7 +410,7 @@ const stiller = StyleSheet.create({
   },
   bilgiKutusu: {
     flex: 1,
-    minWidth: 92,
+    minWidth: 84,
     alignItems: 'center',
     backgroundColor: tema.renkler.arkaPlan,
     borderRadius: tema.yaricap.kucuk,

@@ -102,9 +102,9 @@ export const listedenFilmCikar = (mevcutListe, filmId) => {
  * @returns {number|undefined}
  */
 export const sekmeRozetDegeriniHesapla = (kayitSayisi) => {
-  if (typeof kayitSayisi !== 'number' || kayitSayisi <= 0) {
+  if (!Number.isFinite(kayitSayisi) || kayitSayisi <= 0) {
     return undefined;
   }
 
-  return kayitSayisi;
+  return Math.floor(kayitSayisi);
 };

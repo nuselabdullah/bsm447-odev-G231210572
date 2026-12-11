@@ -5,8 +5,9 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 // İkon kütüphanesi
 import { FontAwesome5 } from '@expo/vector-icons';
 
-// Uygulama tema sabitleri
+// Uygulama tema sabitleri ve puan rozeti yardımcısı
 import { tema } from '../sabitler/tema';
+import { yuksekPuanRozetiGosterilmeliMi } from '../yardimcilar/sureDonustur';
 
 // Tek bir filmi kart biçiminde gösteren yeniden kullanılabilir bileşen
 export default function FilmKarti({
@@ -27,6 +28,8 @@ export default function FilmKarti({
   const gecerliGorselAdresi =
     typeof film?.image === 'string' && film.image.trim().length > 0;
   const gorselGosterilebilirMi = gecerliGorselAdresi && !gorselHatali;
+  const yuksekPuanliMi = yuksekPuanRozetiGosterilmeliMi(film?.rt_score);
+  const filmBasligi = film?.title || 'İsimsiz Film';
 
   return (
     <View style={stiller.kart}>
@@ -37,7 +40,7 @@ export default function FilmKarti({
           pressed && stiller.kartBasili,
         ]}
         accessibilityRole="button"
-        accessibilityLabel={`${film.title} detaylarını aç`}
+        accessibilityLabel={`${filmBasligi} detaylarını aç`}
       >
         {/* Sol Bölüm: Film Afişi veya Yer Tutucu */}
         <View style={stiller.afisKapsayici}>
@@ -47,7 +50,7 @@ export default function FilmKarti({
               style={stiller.afisGorseli}
               resizeMode="cover"
               onError={() => setGorselHatali(true)}
-              accessibilityLabel={`${film.title} film afişi`}
+              accessibilityLabel={`${filmBasligi} film afişi`}
             />
           ) : (
             <View style={stiller.yerTutucu}>
@@ -62,7 +65,7 @@ export default function FilmKarti({
           <View style={stiller.ustBilgi}>
             <View style={stiller.baslikSatiri}>
               <Text style={stiller.filmAdi} numberOfLines={2}>
-                {film.title}
+                {filmBasligi}
               </Text>
 
               <View style={stiller.sagIkonGrubu}>
@@ -89,14 +92,33 @@ export default function FilmKarti({
               {/* Yayın Yılı Rozeti */}
               <View style={stiller.yilRozeti}>
                 <FontAwesome5 name="calendar-alt" style={stiller.yilIkon} />
-                <Text style={stiller.yilMetni}>{film.release_date}</Text>
+                <Text style={stiller.yilMetni}>{film?.release_date || '—'}</Text>
               </View>
 
-              {/* Rotten Tomatoes Puan Rozeti */}
-              {Boolean(film.rt_score) && (
-                <View style={stiller.puanRozeti}>
-                  <FontAwesome5 name="star" style={stiller.puanIkon} solid />
-                  <Text style={stiller.puanMetni}>{film.rt_score}</Text>
+              {/* Rotten Tomatoes Puan Rozeti (90 ve üzeri yeşil rozet) */}
+              {Boolean(film?.rt_score) && (
+                <View
+                  style={[
+                    stiller.puanRozeti,
+                    yuksekPuanliMi && stiller.yesilPuanRozeti,
+                  ]}
+                >
+                  <FontAwesome5
+                    name={yuksekPuanliMi ? 'award' : 'star'}
+                    style={[
+                      stiller.puanIkon,
+                      yuksekPuanliMi && stiller.yesilPuanIkon,
+                    ]}
+                    solid
+                  />
+                  <Text
+                    style={[
+                      stiller.puanMetni,
+                      yuksekPuanliMi && stiller.yesilPuanMetni,
+                    ]}
+                  >
+                    {film.rt_score}
+                  </Text>
                 </View>
               )}
             </View>
@@ -267,6 +289,17 @@ const stiller = StyleSheet.create({
     fontSize: tema.yaziBoyutu.xKucuk,
     fontWeight: '700',
     color: tema.renkler.vurgu,
+  },
+  yesilPuanRozeti: {
+    backgroundColor: tema.renkler.yesilRozetArkaPlan,
+    borderWidth: 1,
+    borderColor: tema.renkler.yesilRozetSinir,
+  },
+  yesilPuanIkon: {
+    color: tema.renkler.yesilRozetMetin,
+  },
+  yesilPuanMetni: {
+    color: tema.renkler.yesilRozetMetin,
   },
   yonetmenSatiri: {
     flexDirection: 'row',

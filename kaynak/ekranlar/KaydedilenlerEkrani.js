@@ -159,6 +159,7 @@ const stiller = StyleSheet.create({
   },
   rozetSatiri: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
