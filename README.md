@@ -87,7 +87,7 @@ Terminalde görünen QR kodunu **Expo Go** uygulaması ile okutarak uygulamayı 
 
 ## APK Bağlantısı
 
-- **Android APK:** *Henüz oluşturulmadı. EAS Build derlemesi tamamlandığında indirme bağlantısı buraya eklenecektir.*
+- **Android APK:** https://expo.dev/accounts/nuseybe/projects/GhibliArsivi/builds/2db17377-32ea-4b3c-9c6c-7e93bf9cb894
 
 ---
 
