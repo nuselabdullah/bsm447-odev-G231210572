@@ -93,4 +93,4 @@ Terminalde görünen QR kodunu **Expo Go** uygulaması ile okutarak uygulamayı 
 
 ## Ekran Kaydı (Maks. 1 Dakika)
 
-- **Uygulama Tanıtım Videosu:** *Henüz yüklenmedi. En fazla 1 dakikalık ekran kaydı hazırlandığında bağlantı buraya eklenecektir.*
+- **Uygulama Tanıtım Videosu:** https://drive.google.com/file/d/1d8Q_HQeJYb9Yz_UfAtw55UbywAg3w4Z0/view?usp=sharing
