@@ -80,7 +80,8 @@ Terminalde görünen QR kodunu **Expo Go** uygulaması ile okutarak uygulamayı 
 
 | 1. Film Listesi Ekranı | 2. Film Detay Ekranı | 3. Kaydedilenler Ekranı |
 | :---: | :---: | :---: |
-| *Ekran görüntüsü henüz eklenmedi.* | *Ekran görüntüsü henüz eklenmedi.* | *Ekran görüntüsü henüz eklenmedi.* |
+| <img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/871b9616-5149-4c63-a57a-bbf47d99d413" />| <img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/c3ca537e-a4a4-41a5-9beb-4950a645b70c" />| <img width="738" height="1600" alt="image" src="https://github.com/user-attachments/assets/da072057-dd85-45e3-829f-741fafedeb38" />
+|
 
 ---
 
