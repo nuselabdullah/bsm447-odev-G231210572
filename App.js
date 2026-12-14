@@ -1,19 +1,28 @@
-// Gerekli Expo ve güvenli alan bileşenleri
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-
-// Kaydedilen filmler bağlam sağlayıcısı ve uygulama navigasyonu
 import { KayitSaglayici } from './kaynak/baglam/KayitBaglami';
+import { TemaSaglayici, useTema } from './kaynak/baglam/TemaBaglami';
 import UygulamaNavigasyonu from './kaynak/navigasyon/UygulamaNavigasyonu';
 
-// Ana Uygulama Bileşeni
+function UygulamaIcerigi() {
+  const { koyuMod } = useTema();
+
+  return (
+    <>
+      <StatusBar style={koyuMod ? 'light' : 'dark'} />
+      <UygulamaNavigasyonu />
+    </>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
-      <KayitSaglayici>
-        <StatusBar style="dark" />
-        <UygulamaNavigasyonu />
-      </KayitSaglayici>
+      <TemaSaglayici>
+        <KayitSaglayici>
+          <UygulamaIcerigi />
+        </KayitSaglayici>
+      </TemaSaglayici>
     </SafeAreaProvider>
   );
 }

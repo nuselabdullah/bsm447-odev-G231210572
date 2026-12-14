@@ -1,199 +1,380 @@
-// Gerekli React hook'ları ve React Native bileşenleri
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-// İkon kütüphanesi
 import { FontAwesome5 } from '@expo/vector-icons';
 
-// Proje içi bağlam, bileşenler, sabitler, servisler ve yardımcılar
 import { useKayitlar } from '../baglam/KayitBaglami';
+import { useTema } from '../baglam/TemaBaglami';
 import AramaKutusu from '../bilesenler/AramaKutusu';
 import FilmKarti from '../bilesenler/FilmKarti';
-import { tema } from '../sabitler/tema';
+import {
+  aramaGecmisiniOku,
+  aramaGecmisiniYaz,
+} from '../servisler/aramaGecmisiServisi';
 import {
   filmleriGetir,
   VARSAYILAN_AG_HATASI,
 } from '../servisler/ghibliServisi';
 import {
+  aramaGecmisineEkle,
   BASLANGIC_YILI,
   filmleriAdaGoreAra,
+  filmleriAdaGoreSirala,
   ikiBinBirVeSonrasiFilmleriFiltrele,
+  SAYFA_BOYUTU,
+  sayfaliFilmleriAl,
 } from '../yardimcilar/filmFiltrele';
 
-// 2001 ve Sonrası Studio Ghibli Filmlerini Listeleyen ve Arayan Ana Ekran
 export default function FilmListesiEkrani({ navigation }) {
-  // 1. DURUM (STATE) YÖNETİMİ
-  // State içerisinde yalnızca 2001 ve sonrası filtrelenmiş filmler tutulur
+  // 1. DURUM (STATE)
   const [filmler, setFilmler] = useState([]);
   const [yukleniyor, setYukleniyor] = useState(true);
+  const [yenileniyor, setYenileniyor] = useState(false);
   const [hata, setHata] = useState(null);
   const [aramaMetni, setAramaMetni] = useState('');
+  const [siralamaYonu, setSiralamaYonu] = useState('AZ');
+  const [gorunenSayi, setGorunenSayi] = useState(SAYFA_BOYUTU);
+  const [sonAramalar, setSonAramalar] = useState([]);
 
-  // Kayıtlı filmleri küçük yer imi göstergesiyle işaretleyebilmek için bağlam
   const { filmKayitliMiKontrol } = useKayitlar();
+  const { koyuMod, aktifTema, temaDegistir } = useTema();
+  const { renkler } = aktifTema;
 
-  // Bileşen kapatıldıktan sonra geç dönen isteklerin state güncellemesini önler
-  const bilesenAktifRef = useRef(true);
-
-  useEffect(() => {
-    bilesenAktifRef.current = true;
-    return () => {
-      bilesenAktifRef.current = false;
-    };
-  }, []);
-
-  // 2. API'DEN VERİ ÇEKME VE 2001+ FİLTRELEME
-  const filmleriYukle = useCallback(async () => {
-    setYukleniyor(true);
+  // 2. VERİYİ ÇEK VE 2001+ FİLTRELE
+  const filmleriYukle = async (yenilemeModu = false) => {
+    if (yenilemeModu) {
+      setYenileniyor(true);
+    } else {
+      setYukleniyor(true);
+    }
     setHata(null);
 
     try {
-      const gelenTumFilmler = await filmleriGetir();
-
-      // Varyant K23-b: Yalnızca 2001 ve sonrasında yayımlanan filmleri ayıkla
-      const guncelFilmler = ikiBinBirVeSonrasiFilmleriFiltrele(gelenTumFilmler);
-
-      if (bilesenAktifRef.current) {
-        // Eski filmler (2001 öncesi) state'e hiç girmez
-        setFilmler(guncelFilmler);
-      }
-    } catch (yakalananHata) {
-      console.log('Film yükleme hatası:', yakalananHata);
-      if (bilesenAktifRef.current) {
-        setHata(yakalananHata?.message || VARSAYILAN_AG_HATASI);
-      }
+      const tumFilmler = await filmleriGetir();
+      const guncelFilmler = ikiBinBirVeSonrasiFilmleriFiltrele(tumFilmler);
+      setFilmler(guncelFilmler);
+      setGorunenSayi(SAYFA_BOYUTU);
+    } catch (hata) {
+      console.log('Film yükleme hatası:', hata);
+      setHata(hata?.message || VARSAYILAN_AG_HATASI);
     } finally {
-      if (bilesenAktifRef.current) {
+      if (yenilemeModu) {
+        setYenileniyor(false);
+      } else {
         setYukleniyor(false);
       }
     }
+  };
+
+  useEffect(() => {
+    filmleriYukle(false);
+
+    // Son 5 aramayı AsyncStorage'dan yükle
+    aramaGecmisiniOku().then((kayitliAramalar) => {
+      setSonAramalar(kayitliAramalar);
+    });
   }, []);
 
-  // Ekran ilk açıldığında yalnızca 1 kez API'den verileri çek
+  // Arama veya sıralama değişince 10'ar 10'ar gösterme sayacını sıfırla
   useEffect(() => {
-    filmleriYukle();
-  }, [filmleriYukle]);
+    setGorunenSayi(SAYFA_BOYUTU);
+  }, [aramaMetni, siralamaYonu]);
 
-  // 3. ARAMA FİLTRELEMESİ (2001+ filtrelenmiş liste üzerinde çalışır)
-  const gosterilecekFilmler = filmleriAdaGoreAra(filmler, aramaMetni);
-  const aramaYapiliyorMu = aramaMetni.trim().length > 0;
+  // Son 5 aramaya yeni sorgu ekle ve AsyncStorage'da kalıcı sakla
+  const aramaGecmisiniKaydet = (metin) => {
+    const temiz = String(metin || '').trim();
+    if (!temiz) {
+      return;
+    }
 
-  // Arama kutusunu temizleme fonksiyonu
-  const aramayiTemizle = () => {
-    setAramaMetni('');
+    setSonAramalar((oncekiGecmis) => {
+      const guncelGecmis = aramaGecmisineEkle(oncekiGecmis, temiz);
+      aramaGecmisiniYaz(guncelGecmis);
+      return guncelGecmis;
+    });
   };
 
-  // Seçilen filmi route.params ile detay ekranına aktar
-  const filmDetayiniAc = (secilenFilm) => {
-    navigation.navigate('FilmDetay', { film: secilenFilm });
+  // Kullanıcı arama yazıp kısa süre durduğunda (800 ms) son 5 aramaya otomatik kaydet
+  useEffect(() => {
+    const temiz = aramaMetni.trim();
+    if (temiz.length < 2) {
+      return;
+    }
+
+    const zamanlayici = setTimeout(() => {
+      aramaGecmisiniKaydet(temiz);
+    }, 800);
+
+    return () => clearTimeout(zamanlayici);
+  }, [aramaMetni]);
+
+  const cipeBasildi = (secilenArama) => {
+    setAramaMetni(secilenArama);
+    aramaGecmisiniKaydet(secilenArama);
   };
 
-  // FlatList boş olduğunda gösterilecek bileşen
-  const bosListeBileseni = () => (
-    <View style={stiller.bosDurumKutusu}>
-      <View style={stiller.bosIkonKutusu}>
-        <FontAwesome5 name="search" style={stiller.bosIkon} />
+  // Arama -> Sıralama -> 10'ar 10'ar sayfalama (asıl filmler dizisi değişmez)
+  const arananFilmler = filmleriAdaGoreAra(filmler, aramaMetni);
+  const siraliFilmler = filmleriAdaGoreSirala(arananFilmler, siralamaYonu);
+  const gorunenFilmler = sayfaliFilmleriAl(siraliFilmler, gorunenSayi);
+  const dahaFazlaVar = gorunenFilmler.length < siraliFilmler.length;
+  const kalanSayi = siraliFilmler.length - gorunenFilmler.length;
+  const aramaAktif = aramaMetni.trim().length > 0;
+
+  const siralamaDegistir = () => {
+    setSiralamaYonu((onceki) => (onceki === 'AZ' ? 'ZA' : 'AZ'));
+  };
+
+  const dahaFazlaYukle = () => {
+    if (!dahaFazlaVar) {
+      return;
+    }
+    setGorunenSayi((onceki) => onceki + SAYFA_BOYUTU);
+  };
+
+  const filmDetayiniAc = (film) => {
+    if (aramaAktif) {
+      aramaGecmisiniKaydet(aramaMetni);
+    }
+    navigation.navigate('FilmDetay', { film });
+  };
+
+  const bosListe = () => (
+    <View style={stiller.bosKutu}>
+      <View
+        style={[
+          stiller.bosIkonKutusu,
+          { backgroundColor: renkler.rozetArkaPlani },
+        ]}
+      >
+        <FontAwesome5
+          name="search"
+          style={[stiller.bosIkon, { color: renkler.birincil }]}
+        />
       </View>
-      <Text style={stiller.bosBaslik}>Sonuç bulunamadı</Text>
-      <Text style={stiller.bosAciklama}>
-        {aramaYapiliyorMu
-          ? `"${aramaMetni.trim()}" aramasıyla eşleşen ${BASLANGIC_YILI} ve sonrası bir film bulunamadı.`
-          : `Gösterilecek ${BASLANGIC_YILI} ve sonrası film bulunamadı.`}
+      <Text style={[stiller.bosBaslik, { color: renkler.baslikMetni }]}>
+        Sonuç bulunamadı
       </Text>
-      {aramaYapiliyorMu ? (
-        <Pressable
-          style={({ pressed }) => [
-            stiller.birincilButon,
-            pressed && stiller.butonBasili,
-          ]}
-          onPress={aramayiTemizle}
-        >
-          <Text style={stiller.birincilButonMetni}>Aramayı Temizle</Text>
-        </Pressable>
-      ) : (
-        <Pressable
-          style={({ pressed }) => [
-            stiller.birincilButon,
-            pressed && stiller.butonBasili,
-          ]}
-          onPress={filmleriYukle}
-        >
-          <Text style={stiller.birincilButonMetni}>Tekrar Dene</Text>
-        </Pressable>
-      )}
+      <Text style={[stiller.bosYazi, { color: renkler.altMetin }]}>
+        {aramaAktif
+          ? `"${aramaMetni.trim()}" ile eşleşen film bulunamadı.`
+          : 'Gösterilecek film bulunamadı.'}
+      </Text>
+      <Pressable
+        style={[stiller.buton, { backgroundColor: renkler.birincil }]}
+        onPress={aramaAktif ? () => setAramaMetni('') : () => filmleriYukle(false)}
+      >
+        <Text style={[stiller.butonYazi, { color: renkler.beyaz }]}>
+          {aramaAktif ? 'Aramayı Temizle' : 'Tekrar Dene'}
+        </Text>
+      </Pressable>
     </View>
   );
 
-  // 4. EKRAN ARAYÜZÜ
+  const listeAltBileseni = () => {
+    if (!dahaFazlaVar) {
+      return null;
+    }
+
+    return (
+      <Pressable
+        style={[
+          stiller.dahaFazlaButon,
+          {
+            backgroundColor: renkler.kart,
+            borderColor: renkler.birincil,
+          },
+        ]}
+        onPress={dahaFazlaYukle}
+      >
+        <FontAwesome5
+          name="plus-circle"
+          style={[stiller.dahaFazlaIkon, { color: renkler.birincil }]}
+        />
+        <Text style={[stiller.dahaFazlaYazi, { color: renkler.birincil }]}>
+          Daha fazla ({kalanSayi} film daha)
+        </Text>
+      </Pressable>
+    );
+  };
+
+  // 3. EKRAN
   return (
-    <SafeAreaView style={stiller.kapsayici} edges={['top', 'left', 'right']}>
-      {/* Sabit Üst Başlık ve Arama Bölümü */}
-      <View style={stiller.ustBolum}>
-        <View style={stiller.rozetSatiri}>
-          <View style={stiller.rozet}>
-            <Text style={stiller.rozetMetni}>
-              BSM447 · K23-b ({BASLANGIC_YILI}+)
+    <SafeAreaView
+      style={[stiller.kapsayici, { backgroundColor: renkler.arkaPlan }]}
+      edges={['top', 'left', 'right']}
+    >
+      <View
+        style={[
+          stiller.ustBolum,
+          {
+            backgroundColor: renkler.arkaPlan,
+            borderBottomColor: renkler.sinir,
+          },
+        ]}
+      >
+        <View style={stiller.ustSatir}>
+          <View
+            style={[stiller.rozet, { backgroundColor: renkler.rozetArkaPlani }]}
+          >
+            <Text style={[stiller.rozetYazi, { color: renkler.birincil }]}>
+              {BASLANGIC_YILI} ve Sonrası
             </Text>
           </View>
 
-          {!yukleniyor && !hata && (
-            <Text style={stiller.sayacMetni}>
-              {aramaYapiliyorMu
-                ? `${gosterilecekFilmler.length} / ${filmler.length} film`
-                : `${filmler.length} film`}
-            </Text>
-          )}
+          {/* Karanlık / Aydınlık Tema Anahtarı */}
+          <View style={stiller.temaAlani}>
+            <FontAwesome5
+              name={koyuMod ? 'moon' : 'sun'}
+              style={[stiller.temaIkon, { color: renkler.birincil }]}
+              solid
+            />
+            <Switch
+              value={koyuMod}
+              onValueChange={temaDegistir}
+              trackColor={{
+                false: renkler.sinir,
+                true: renkler.birincilKoyu,
+              }}
+              thumbColor={koyuMod ? renkler.birincil : renkler.kart}
+            />
+          </View>
         </View>
 
-        <Text style={stiller.baslik}>Ghibli Arşivi</Text>
-        <Text style={stiller.altBaslik}>
-          {BASLANGIC_YILI} ve sonrasında yayımlanan Studio Ghibli filmleri
+        <Text style={[stiller.baslik, { color: renkler.baslikMetni }]}>
+          Ghibli Arşivi
         </Text>
 
-        {/* Arama Kutusu (FlatList dışında tutulur ki yazarken klavye kapanmasın) */}
-        <View style={stiller.aramaAlani}>
-          <AramaKutusu
-            deger={aramaMetni}
-            degistiginde={setAramaMetni}
-            temizle={aramayiTemizle}
-            yerTutucuMetin="Film adına göre ara (örn. Spirited, Ponyo)..."
-          />
-        </View>
+        {/* Arama Kutusu */}
+        <AramaKutusu
+          deger={aramaMetni}
+          degistiginde={setAramaMetni}
+          temizle={() => setAramaMetni('')}
+          gonderildiginde={() => aramaGecmisiniKaydet(aramaMetni)}
+          odakKaybedildiginde={() => aramaGecmisiniKaydet(aramaMetni)}
+          yerTutucuMetin="Film adına göre ara..."
+        />
+
+        {/* Son 5 Arama Çipleri */}
+        {sonAramalar.length > 0 && (
+          <View style={stiller.sonAramalarKutusu}>
+            <Text style={[stiller.sonAramalarBaslik, { color: renkler.acikMetin }]}>
+              Son aramalar
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={stiller.cipSatiri}
+            >
+              {sonAramalar.map((terim) => (
+                <Pressable
+                  key={terim}
+                  style={[
+                    stiller.aramaCipi,
+                    {
+                      backgroundColor: renkler.kart,
+                      borderColor: renkler.sinir,
+                    },
+                  ]}
+                  onPress={() => cipeBasildi(terim)}
+                >
+                  <FontAwesome5
+                    name="history"
+                    style={[stiller.cipIkon, { color: renkler.birincil }]}
+                  />
+                  <Text
+                    style={[stiller.cipYazi, { color: renkler.baslikMetni }]}
+                    numberOfLines={1}
+                  >
+                    {terim}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Kayıt Sayısı + A→Z / Z→A Sıralama Çubuğu */}
+        {!yukleniyor && !hata && (
+          <View style={stiller.aracCubugu}>
+            <Text style={[stiller.sayac, { color: renkler.acikMetin }]}>
+              {siraliFilmler.length} kayıt
+            </Text>
+
+            <Pressable
+              style={[
+                stiller.siralaButon,
+                {
+                  backgroundColor: renkler.kart,
+                  borderColor: renkler.sinir,
+                },
+              ]}
+              onPress={siralamaDegistir}
+            >
+              <FontAwesome5
+                name={
+                  siralamaYonu === 'AZ'
+                    ? 'sort-alpha-down'
+                    : 'sort-alpha-down-alt'
+                }
+                style={[stiller.siralaIkon, { color: renkler.birincil }]}
+              />
+              <Text style={[stiller.siralaYazi, { color: renkler.baslikMetni }]}>
+                {siralamaYonu === 'AZ' ? 'A → Z' : 'Z → A'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
       </View>
 
-      {/* İçerik Alanı: Yükleniyor / Hata / Film Listesi */}
       {yukleniyor ? (
-        <View style={stiller.merkezDurum}>
-          <ActivityIndicator size="large" color={tema.renkler.birincil} />
-          <Text style={stiller.durumMetni}>Filmler yükleniyor...</Text>
+        <View style={stiller.merkez}>
+          <ActivityIndicator size="large" color={renkler.birincil} />
+          <Text style={[stiller.yukleniyorYazi, { color: renkler.altMetin }]}>
+            Filmler yükleniyor...
+          </Text>
         </View>
       ) : hata ? (
-        <View style={stiller.merkezDurum}>
-          <View style={stiller.hataKutusu}>
-            <FontAwesome5 name="exclamation-circle" style={stiller.hataIkon} />
-            <Text style={stiller.hataMetni}>{hata}</Text>
+        <View style={stiller.merkez}>
+          <View
+            style={[
+              stiller.hataKutusu,
+              {
+                backgroundColor: renkler.hataArkaPlan,
+                borderColor: renkler.hataSinir,
+              },
+            ]}
+          >
+            <FontAwesome5
+              name="exclamation-circle"
+              style={[stiller.hataIkon, { color: renkler.hataMetin }]}
+            />
+            <Text style={[stiller.hataYazi, { color: renkler.hataMetin }]}>
+              {hata}
+            </Text>
             <Pressable
-              style={({ pressed }) => [
-                stiller.hataButon,
-                pressed && stiller.butonBasili,
-              ]}
-              onPress={filmleriYukle}
+              style={[stiller.hataButon, { backgroundColor: renkler.hataMetin }]}
+              onPress={() => filmleriYukle(false)}
             >
-              <Text style={stiller.birincilButonMetni}>Tekrar Dene</Text>
+              <Text style={[stiller.butonYazi, { color: renkler.beyaz }]}>
+                Tekrar Dene
+              </Text>
             </Pressable>
           </View>
         </View>
       ) : (
         <FlatList
-          data={gosterilecekFilmler}
+          data={gorunenFilmler}
           keyExtractor={(film) => String(film.id)}
           renderItem={({ item }) => (
             <FilmKarti
@@ -202,10 +383,13 @@ export default function FilmListesiEkrani({ navigation }) {
               dokunuldugunda={() => filmDetayiniAc(item)}
             />
           )}
-          ListEmptyComponent={bosListeBileseni}
+          refreshing={yenileniyor}
+          onRefresh={() => filmleriYukle(true)}
+          ListEmptyComponent={bosListe}
+          ListFooterComponent={listeAltBileseni}
           contentContainerStyle={[
-            stiller.listeIcerigi,
-            gosterilecekFilmler.length === 0 && stiller.bosListeIcerigi,
+            stiller.listeIcerik,
+            gorunenFilmler.length === 0 && stiller.bosListeIcerik,
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -215,154 +399,199 @@ export default function FilmListesiEkrani({ navigation }) {
   );
 }
 
+// 4. STİLLER
 const stiller = StyleSheet.create({
   kapsayici: {
     flex: 1,
-    backgroundColor: tema.renkler.arkaPlan,
   },
   ustBolum: {
-    paddingHorizontal: tema.bosluk.orta,
-    paddingTop: tema.bosluk.ortaKucuk,
-    paddingBottom: tema.bosluk.orta,
-    backgroundColor: tema.renkler.arkaPlan,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: tema.renkler.sinir,
   },
-  rozetSatiri: {
+  ustSatir: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 8,
-  },
-  rozet: {
-    backgroundColor: tema.renkler.rozetArkaPlani,
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: tema.yaricap.tam,
-  },
-  rozetMetni: {
-    color: tema.renkler.birincil,
-    fontSize: tema.yaziBoyutu.xKucuk,
-    fontWeight: '700',
-  },
-  sayacMetni: {
-    fontSize: tema.yaziBoyutu.kucuk,
-    fontWeight: '600',
-    color: tema.renkler.acikMetin,
-  },
-  baslik: {
-    fontSize: tema.yaziBoyutu.baslik,
-    fontWeight: '800',
-    color: tema.renkler.baslikMetni,
-    letterSpacing: -0.3,
     marginBottom: 4,
   },
-  altBaslik: {
+  rozet: {
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+  },
+  rozetYazi: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  temaAlani: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  temaIkon: {
     fontSize: 14,
-    color: tema.renkler.altMetin,
-    lineHeight: 20,
-    marginBottom: 14,
   },
-  aramaAlani: {
-    marginTop: 2,
+  baslik: {
+    fontSize: 26,
+    fontWeight: '800',
+    marginBottom: 10,
   },
-  listeIcerigi: {
-    paddingHorizontal: tema.bosluk.orta,
-    paddingTop: tema.bosluk.orta,
-    paddingBottom: tema.bosluk.buyuk,
+  sonAramalarKutusu: {
+    marginTop: 10,
   },
-  bosListeIcerigi: {
+  sonAramalarBaslik: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  cipSatiri: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  aramaCipi: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: 150,
+  },
+  cipIkon: {
+    fontSize: 11,
+  },
+  cipYazi: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  aracCubugu: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    gap: 8,
+  },
+  sayac: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  siralaButon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  siralaIkon: {
+    fontSize: 13,
+  },
+  siralaYazi: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  listeIcerik: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 24,
+  },
+  bosListeIcerik: {
     flexGrow: 1,
     justifyContent: 'center',
   },
-  merkezDurum: {
+  dahaFazlaButon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 46,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    marginTop: 4,
+    marginBottom: 8,
+    paddingHorizontal: 16,
+  },
+  dahaFazlaIkon: {
+    fontSize: 15,
+  },
+  dahaFazlaYazi: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  merkez: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: tema.bosluk.buyuk,
+    paddingHorizontal: 24,
   },
-  durumMetni: {
+  yukleniyorYazi: {
     marginTop: 12,
-    fontSize: tema.yaziBoyutu.normal,
-    color: tema.renkler.altMetin,
+    fontSize: 15,
   },
   hataKutusu: {
     width: '100%',
-    padding: tema.bosluk.orta,
-    borderRadius: tema.yaricap.buyuk,
+    padding: 16,
+    borderRadius: 16,
     alignItems: 'center',
-    backgroundColor: tema.renkler.hataArkaPlan,
     borderWidth: 1,
-    borderColor: tema.renkler.hataSinir,
   },
   hataIkon: {
     fontSize: 28,
-    color: tema.renkler.hataMetin,
     marginBottom: 8,
   },
-  hataMetni: {
-    ...tema.ortakMetin,
-    color: tema.renkler.hataMetin,
-    fontSize: tema.yaziBoyutu.normal,
+  hataYazi: {
+    textAlign: 'center',
+    fontSize: 15,
     lineHeight: 22,
   },
   hataButon: {
     marginTop: 14,
     minHeight: 44,
     justifyContent: 'center',
-    paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: tema.yaricap.kucuk,
-    backgroundColor: tema.renkler.hataMetin,
+    borderRadius: 10,
   },
-  bosDurumKutusu: {
+  bosKutu: {
     alignItems: 'center',
-    paddingHorizontal: tema.bosluk.buyuk,
-    paddingVertical: tema.bosluk.buyuk,
+    padding: 24,
   },
   bosIkonKutusu: {
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: tema.renkler.rozetArkaPlani,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
   },
   bosIkon: {
     fontSize: 24,
-    color: tema.renkler.birincil,
   },
   bosBaslik: {
     fontSize: 18,
     fontWeight: '700',
-    color: tema.renkler.baslikMetni,
     marginBottom: 6,
-    textAlign: 'center',
   },
-  bosAciklama: {
+  bosYazi: {
     fontSize: 14,
-    color: tema.renkler.altMetin,
     textAlign: 'center',
-    lineHeight: 21,
+    lineHeight: 20,
     marginBottom: 18,
   },
-  birincilButon: {
+  buton: {
     minHeight: 44,
     justifyContent: 'center',
-    paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: tema.yaricap.kucuk,
-    backgroundColor: tema.renkler.birincil,
+    borderRadius: 10,
   },
-  birincilButonMetni: {
-    color: tema.renkler.beyaz,
+  butonYazi: {
     fontSize: 14,
     fontWeight: '700',
-  },
-  butonBasili: {
-    opacity: 0.85,
   },
 });

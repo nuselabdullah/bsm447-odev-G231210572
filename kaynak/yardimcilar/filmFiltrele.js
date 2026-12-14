@@ -1,40 +1,21 @@
-// Varyant K23-b gereksinimi: Yalnızca 2001 ve sonrasında yayımlanan filmler
+// 2001 ve sonrası filmler için başlangıç yılı
 export const BASLANGIC_YILI = 2001;
+export const SAYFA_BOYUTU = 10;
+export const SON_ARAMA_SINIRI = 5;
 
-/**
- * API'den gelen film listesini yalnızca 2001 ve sonrası (2001 dahil)
- * olacak şekilde sayısal yıl karşılaştırmasıyla filtreler.
- *
- * @param {Array} tumFilmler - API'den gelen ham film dizisi
- * @returns {Array} 2001 ve sonrasında yayımlanan filmlerin yeni dizisi
- */
+// Yalnızca 2001 ve sonrasında çıkan filmleri döndürür
 export const ikiBinBirVeSonrasiFilmleriFiltrele = (tumFilmler) => {
   if (!Array.isArray(tumFilmler)) {
     return [];
   }
 
-  // filter() metodu, koşulu sağlayan öğelerle YENİ bir dizi döndürür
-  const filtrelenenFilmler = tumFilmler.filter((film) => {
-    // release_date alanı API'den metin ("2001") olarak gelir; sayıya çeviriyoruz
-    const yayinYili = Number(film?.release_date);
-
-    // Geçerli bir sayı mı ve 2001 veya daha büyük mü kontrol et (2001 dahil)
-    const gecerliYilMi = !Number.isNaN(yayinYili);
-    return gecerliYilMi && yayinYili >= BASLANGIC_YILI;
+  return tumFilmler.filter((film) => {
+    const yil = Number(film?.release_date);
+    return !Number.isNaN(yil) && yil >= BASLANGIC_YILI;
   });
-
-  return filtrelenenFilmler;
 };
 
-/**
- * Metni büyük/küçük harf duyarsız ve Türkçe karakterlerle uyumlu
- * arama yapabilmek için standart (normalize) biçime dönüştürür.
- *
- * Örnek: "SPİRİTED" -> "spirited", "RÜZGAR" -> "ruzgar"
- *
- * @param {string} metin - Dönüştürülecek metin
- * @returns {string} Küçük harfe çevrilmiş ve normalize edilmiş metin
- */
+// Arama yaparken büyük/küçük harf ve Türkçe karakter farkını kaldırır
 export const metniNormallestir = (metin) => {
   if (!metin || typeof metin !== 'string') {
     return '';
@@ -53,31 +34,96 @@ export const metniNormallestir = (metin) => {
     .trim();
 };
 
-/**
- * Verilen film listesinde film adına (title) göre büyük/küçük harf duyarsız
- * ve Türkçe karakter destekli arama yapar.
- *
- * Not: 2001 sonrası filtresinin bozulmaması için yalnızca 2001+
- * filtrelenmiş film listesi ile çağrılır.
- *
- * @param {Array} filmler - 2001 ve sonrası filtrelenmiş film listesi
- * @param {string} aramaMetni - Kullanıcının arama kutusuna yazdığı metin
- * @returns {Array} Arama metniyle eşleşen filmler
- */
+// Film adına göre arama yapar
 export const filmleriAdaGoreAra = (filmler, aramaMetni) => {
   if (!Array.isArray(filmler)) {
     return [];
   }
 
-  const temizAramaMetni = metniNormallestir(aramaMetni);
+  const aranan = metniNormallestir(aramaMetni);
 
-  // Arama kutusu boşsa (veya sadece boşluk varsa) 2001+ tüm filmleri göster
-  if (temizAramaMetni === '') {
+  if (aranan === '') {
     return filmler;
   }
 
   return filmler.filter((film) => {
-    const filmAdi = metniNormallestir(film?.title);
-    return filmAdi.includes(temizAramaMetni);
+    const baslik = metniNormallestir(film?.title);
+    return baslik.includes(aranan);
   });
+};
+
+// Asıl diziyi bozmadan ada göre A→Z veya Z→A sıralar
+export const filmleriAdaGoreSirala = (filmler, yon = 'AZ') => {
+  if (!Array.isArray(filmler)) {
+    return [];
+  }
+
+  const kopya = [...filmler];
+  kopya.sort((a, b) => {
+    const adA = String(a?.title || '');
+    const adB = String(b?.title || '');
+    const karsilastirma = adA.localeCompare(adB, 'tr', { sensitivity: 'base' });
+    return yon === 'ZA' ? -karsilastirma : karsilastirma;
+  });
+
+  return kopya;
+};
+
+// 10'ar 10'ar gösterme için listenin ilk gorunenSayi kadarını döndürür
+export const sayfaliFilmleriAl = (filmler, gorunenSayi = SAYFA_BOYUTU) => {
+  if (!Array.isArray(filmler)) {
+    return [];
+  }
+
+  const limit = Math.max(SAYFA_BOYUTU, Number(gorunenSayi) || SAYFA_BOYUTU);
+  return filmler.slice(0, limit);
+};
+
+// Arama geçmişini tekrar etmeden ve en fazla 5 öğeyle temizler
+export const aramaGecmisiTemizle = (gecmis, sinir = SON_ARAMA_SINIRI) => {
+  if (!Array.isArray(gecmis)) {
+    return [];
+  }
+
+  const gorulenler = new Set();
+  const sonuc = [];
+
+  for (const oge of gecmis) {
+    if (typeof oge !== 'string') {
+      continue;
+    }
+
+    const temiz = oge.trim();
+    const anahtar = metniNormallestir(temiz);
+    if (!temiz || gorulenler.has(anahtar)) {
+      continue;
+    }
+
+    gorulenler.add(anahtar);
+    sonuc.push(temiz);
+
+    if (sonuc.length >= sinir) {
+      break;
+    }
+  }
+
+  return sonuc;
+};
+
+// Yeni arama terimini tekrar oluşturmadan geçmişin başına ekler (maksimum 5)
+export const aramaGecmisineEkle = (
+  mevcutGecmis,
+  yeniArama,
+  sinir = SON_ARAMA_SINIRI
+) => {
+  if (typeof yeniArama !== 'string') {
+    return aramaGecmisiTemizle(mevcutGecmis, sinir);
+  }
+
+  const temiz = yeniArama.trim();
+  if (!temiz) {
+    return aramaGecmisiTemizle(mevcutGecmis, sinir);
+  }
+
+  return aramaGecmisiTemizle([temiz, ...(mevcutGecmis || [])], sinir);
 };

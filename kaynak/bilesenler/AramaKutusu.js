@@ -1,59 +1,64 @@
-// Gerekli React hook ve React Native bileşenleri
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-
-// İkon kütüphanesi
 import { FontAwesome5 } from '@expo/vector-icons';
+import { useTema } from '../baglam/TemaBaglami';
 
-// Uygulama tema sabitleri
-import { tema } from '../sabitler/tema';
-
-// Film adına göre arama yapmak ve aramayı temizlemek için bileşen
 export default function AramaKutusu({
   deger,
   degistiginde,
   temizle,
+  gonderildiginde,
+  odakKaybedildiginde,
   yerTutucuMetin = 'Film adına göre ara...',
 }) {
-  const [odakliMi, setOdakliMi] = useState(false);
-  const metinVarMi = deger.length > 0;
+  const [odakli, setOdakli] = useState(false);
+  const { aktifTema } = useTema();
+  const { renkler } = aktifTema;
 
   return (
-    <View style={[stiller.kapsayici, odakliMi && stiller.kapsayiciOdakli]}>
-      {/* Sol Arama İkonu */}
+    <View
+      style={[
+        stiller.kapsayici,
+        {
+          backgroundColor: renkler.kart,
+          borderColor: odakli ? renkler.birincil : renkler.sinir,
+        },
+      ]}
+    >
       <FontAwesome5
         name="search"
-        style={[stiller.aramaIkonu, odakliMi && stiller.aramaIkonuOdakli]}
+        style={[
+          stiller.ikon,
+          { color: odakli ? renkler.birincil : renkler.acikMetin },
+        ]}
       />
 
-      {/* Metin Giriş Alanı (TextInput) */}
       <TextInput
-        style={stiller.girisAlani}
+        style={[stiller.giris, { color: renkler.baslikMetni }]}
         value={deger}
         onChangeText={degistiginde}
-        onFocus={() => setOdakliMi(true)}
-        onBlur={() => setOdakliMi(false)}
+        onSubmitEditing={gonderildiginde}
+        onFocus={() => setOdakli(true)}
+        onBlur={() => {
+          setOdakli(false);
+          if (odakKaybedildiginde) {
+            odakKaybedildiginde();
+          }
+        }}
         placeholder={yerTutucuMetin}
-        placeholderTextColor={tema.renkler.acikMetin}
+        placeholderTextColor={renkler.acikMetin}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
-        accessibilityLabel="Film arama kutusu"
       />
 
-      {/* Metin Yazıldığında Görünecek Temizle Butonu */}
-      {metinVarMi && (
-        <Pressable
-          style={({ pressed }) => [
-            stiller.temizleButonu,
-            pressed && stiller.basili,
-          ]}
-          onPress={temizle}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Aramayı temizle"
-        >
-          <FontAwesome5 name="times-circle" style={stiller.temizleIkonu} solid />
+      {deger.length > 0 && (
+        <Pressable onPress={temizle} style={stiller.temizleButonu}>
+          <FontAwesome5
+            name="times-circle"
+            style={[stiller.temizleIkonu, { color: renkler.acikMetin }]}
+            solid
+          />
         </Pressable>
       )}
     </View>
@@ -64,29 +69,18 @@ const stiller = StyleSheet.create({
   kapsayici: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: tema.renkler.girisArkaPlani,
     borderWidth: 1.5,
-    borderColor: tema.renkler.sinir,
-    borderRadius: tema.yaricap.orta,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    minHeight: 48,
-    ...tema.golge.kart,
+    minHeight: 46,
   },
-  kapsayiciOdakli: {
-    borderColor: tema.renkler.birincil,
-  },
-  aramaIkonu: {
+  ikon: {
     fontSize: 15,
-    color: tema.renkler.acikMetin,
     marginRight: 10,
   },
-  aramaIkonuOdakli: {
-    color: tema.renkler.birincil,
-  },
-  girisAlani: {
+  giris: {
     flex: 1,
-    fontSize: tema.yaziBoyutu.normal,
-    color: tema.renkler.baslikMetni,
+    fontSize: 15,
     paddingVertical: 10,
   },
   temizleButonu: {
@@ -95,9 +89,5 @@ const stiller = StyleSheet.create({
   },
   temizleIkonu: {
     fontSize: 18,
-    color: tema.renkler.acikMetin,
-  },
-  basili: {
-    opacity: 0.7,
   },
 });

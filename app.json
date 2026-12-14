@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "GhibliArsivi",
+    "name": "Ghibli Arşivi",
     "slug": "GhibliArsivi",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,16 +10,24 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.g231210572.ghibliarsivi",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#245448"
       }
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "description": "BSM447 · Ghibli Arşivi"
+    "description": "BSM447 - Ghibli Arşivi (G231210572)",
+    "plugins": [
+      "expo-font",
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "012e265b-e3a3-4b0d-a744-382140271b7a"
+      }
+    }
   }
 }

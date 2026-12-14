@@ -1,81 +1,58 @@
 # Ghibli Arşivi
 
-**BSM447 Mobil Uygulama Geliştirme** dersi kapsamında Expo ve React Native (JavaScript) ile geliştirilen Studio Ghibli film arşivi uygulaması.
+BSM447 Mobil Uygulama Geliştirme dersi için Expo ve React Native (JavaScript) ile geliştirilen Studio Ghibli film arşivi uygulaması.
 
----
+## Genel Bilgiler
 
-## Proje Bilgileri
+- **Öğrenci Numarası:** G231210572
+- **Proje Adı:** Ghibli Arşivi
+- **Konu:** K23 - Studio Ghibli API
+- **Varyant:** b - 2001 ve sonrası filmler
+- **Atanmış Ek Kural:** 10 - Sekme rozeti
+- **API Adresi:** `https://ghibliapi.vercel.app/films`
 
-- **Öğrenci Numarası:** `G231210572`
-- **Proje Adı:** Ghibli Arşivi (`GhibliArsivi`)
-- **Depo Adı:** `bsm447-odev-G231210572`
-- **Konu:** Studio Ghibli API (`https://ghibliapi.vercel.app/films`) üzerinden filmleri listeleme, arama, detay görüntüleme ve cihaza kalıcı olarak kaydetme
-- **Varyant:** `K23-b` — Yalnızca **2001 ve sonrasında** yayımlanan Studio Ghibli filmlerinin gösterilmesi (2001 öncesi filmler uygulama state'ine alınmaz)
-- **Ek Kural:** `10 – Sekme rozeti` — Alt navigasyondaki **Kaydedilenler** sekmesinde kaydedilen film sayısını gösteren canlı sayısal rozet (`tabBarBadge`). Kayıt eklendiğinde veya silindiğinde anında güncellenir, hiç kayıt yoksa gizlenir ve uygulama yeniden açıldığında kalıcı depodaki gerçek kayıt sayısıyla eşleşir.
+## Proje Özellikleri
 
----
-
-## Temel Özellikler
-
-- **Film Listesi (2001+):** Canlı API verisi çekme, yalnızca 2001 ve sonrası filmleri filtreleme, afiş yüklenemezse yer tutucu gösterme, 90 ve üzeri puanlarda yeşil rozet.
-- **Anlık Arama:** Film adına göre büyük/küçük harf duyarsız ve Türkçe karakter destekli arama, tek dokunuşla temizleme ve boş sonuç ekranı.
-- **Film Detayı:** Afiş, orijinal ad, yayın yılı, saat/dakika biçiminde süre (`X sa Y dk`), Rotten Tomatoes puanı, 90+ yüksek puan yeşil rozeti, yönetmen, kaydırılabilir film özeti ve **Kaydet / Çıkar** butonu.
-- **Kaydedilenler:** Kayıtlı filmlerin listelenmesi, tekrar kayıt engeli (`id` bazlı tekilleştirme), tek dokunuşla çıkarma ve boş liste yönlendirmesi.
-- **Hata Yönetimi:** Yüklenme göstergesi (`ActivityIndicator`), 12 sn zaman aşımı, internet/sunucu hata mesajları, **Tekrar Dene** butonu ve depolama hata kontrolü.
-
----
+- Studio Ghibli API'sinden çalışma zamanında veri çekme ve yalnızca 2001 ve sonrasında yayımlanan filmleri filtreleme
+- `FlatList` ve `keyExtractor` (`id`) ile performanslı film listesi (`title`, `image`, `release_date`)
+- Büyük/küçük harf duyarsız ve Türkçe karakter destekli anlık arama (`TextInput`) + son 5 arama çipleri
+- A→Z / Z→A sıralama, aşağı çekince yenileme, 10'ar 10'ar gösterme ("Daha fazla") ve kayıt sayısı / "Sonuç bulunamadı"
+- Film detay ekranı (`director`, `running_time` → `"2 sa 4 dk"`, `rt_score`, `description`), 90+ puanlarda yeşil rozet ve **Paylaş** (`Share`)
+- Kaydetme, tekrar kayıt engeli (`id`), silerken `"Emin misiniz?"` onayı (`Alert`) ve **Kaydedilenler** sekmesinde canlı sayısal sekme rozeti (0 kayıtta gizlenir)
+- Karanlık / aydınlık tema anahtarı (seçim cihazda saklanır)
+- Yükleniyor göstergesi (`ActivityIndicator`), Türkçe hata mesajları, "Tekrar Dene" düğmesi ve kırık görsellerde yer tutucu
 
 ## Kullanılan Teknolojiler
 
-- **React Native** (`0.88.1`) & **React** (`19.3.0`)
-- **Expo** (`~58.0.26`) & **Expo Go**
-- **JavaScript** (ES6+)
-- **React Navigation** (`@react-navigation/native`, `@react-navigation/native-stack`, `@react-navigation/bottom-tabs`)
-- **@react-native-async-storage/async-storage** (`2.2.0`)
-- **@expo/vector-icons** (`FontAwesome5`)
-- **react-native-safe-area-context** & **react-native-screens**
-- **Studio Ghibli API** (`fetch` + `AbortController`)
-
----
+- React Native (`0.88.2`) ve React (`19.3.0`)
+- Expo (`~58.1.2`), `expo-font`, `expo-status-bar`
+- JavaScript
+- React Navigation (`@react-navigation/native`, `@react-navigation/bottom-tabs`, `@react-navigation/native-stack`)
+- `@react-native-async-storage/async-storage`
+- `@expo/vector-icons` (`FontAwesome5`)
+- `react-native-safe-area-context` ve `react-native-screens`
 
 ## Kalıcı Veri Yöntemi
 
-Kaydedilen filmler cihazda **`@react-native-async-storage/async-storage`** kullanılarak `@GhibliArsivi:kaydedilenFilmler` anahtarı altında JSON formatında kalıcı olarak saklanır:
+Uygulamada kalıcı depolama için `@react-native-async-storage/async-storage` kullanılmaktadır:
 
-- Uygulama açıldığında `KayitBaglami` (Context API) üzerinden mevcut kayıtlar okunur ve tüm ekranlar ile **Kaydedilenler** sekme rozeti gerçek kayıt sayısıyla senkronize edilir.
-- Aynı filmin birden fazla kez kaydedilmesi `id` bazlı tekilleştirme (`filmleriTekillestir`) ile engellenir.
-- Art arda hızlı kaydet/çıkar işlemlerinde veri tutarsızlığını önlemek için yazma işlemleri sıralı kuyruk üzerinden yürütülür; olası bir depolama hatasında önceki liste geri yüklenir ve kullanıcıya Türkçe uyarı gösterilir.
+- Kaydedilen filmler `@GhibliArsivi:kaydedilenFilmler` anahtarında JSON olarak saklanır; uygulama açıldığında okunarak liste ve **Kaydedilenler** sekme rozeti güncellenir. Aynı filmin tekrar kaydedilmesi `id` kontrolü ile engellenir.
+- Seçilen tema (`acik` / `koyu`) `@GhibliArsivi:temaModu` anahtarında, son 5 arama geçmişi ise `@GhibliArsivi:sonAramalar` anahtarında saklanır.
 
----
-
-## Kurulum Adımları
-
-### Gereksinimler
-- Node.js (LTS) ve npm
-- Telefonunuzda **Expo Go** uygulaması (veya Android/iOS emülatör)
-
-### Projeyi Çalıştırma (Windows PowerShell)
+## Kurulum
 
 ```powershell
-# 1. Depoyu bilgisayara klonlayın
 git clone https://github.com/nuselabdullah/bsm447-odev-G231210572.git
-
-# 2. Proje klasörüne girin
-Set-Location bsm447-odev-G231210572
-
-# 3. Bağımlılıkları kurun
+cd bsm447-odev-G231210572
 npm install
-
-# 4. Expo geliştirme sunucusunu başlatın
 npx expo start
 ```
 
-Terminalde görünen QR kodunu **Expo Go** uygulaması ile okutarak uygulamayı cihazınızda açabilirsiniz.
-
----
+Terminalde görünen QR kodu Expo Go uygulaması ile okutarak uygulamayı telefonunuzda açabilirsiniz.
 
 ## Ekran Görüntüleri
 
+<<<<<<< HEAD
 Üç ana ekranın görüntüleri alındığında aşağıdaki tablo doldurulacaktır:
 
 | 1. Film Listesi Ekranı | 2. Film Detay Ekranı | 3. Kaydedilenler Ekranı |
@@ -94,3 +71,16 @@ Terminalde görünen QR kodunu **Expo Go** uygulaması ile okutarak uygulamayı 
 ## Ekran Kaydı (Maks. 1 Dakika)
 
 - **Uygulama Tanıtım Videosu:** https://drive.google.com/file/d/1d8Q_HQeJYb9Yz_UfAtw55UbywAg3w4Z0/view?usp=sharing
+=======
+- Film Listesi Ekranı: *(gerçek ekran görüntüsü alındığında eklenecektir)*
+- Film Detay Ekranı: *(gerçek ekran görüntüsü alındığında eklenecektir)*
+- Kaydedilenler Ekranı: *(gerçek ekran görüntüsü alındığında eklenecektir)*
+
+## APK Bağlantısı
+
+- Android APK: *(EAS Build tamamlandığında gerçek indirme bağlantısı eklenecektir)*
+
+## Ekran Kaydı (Maks. 1 Dakika)
+
+- Uygulama videosu: *(en fazla 1 dakikalık gerçek ekran kaydı yüklendiğinde eklenecektir)*
+>>>>>>> 695113f (Mobil proje güncellemesi)

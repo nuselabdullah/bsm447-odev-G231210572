@@ -1,23 +1,20 @@
-// Gerekli React Native bileşenleri
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-// İkon kütüphanesi
 import { FontAwesome5 } from '@expo/vector-icons';
 
-// Proje içi bağlam, film kartı ve tema sabitleri
 import { useKayitlar } from '../baglam/KayitBaglami';
+import { useTema } from '../baglam/TemaBaglami';
 import FilmKarti from '../bilesenler/FilmKarti';
-import { tema } from '../sabitler/tema';
 
-// AsyncStorage'da saklanan kaydedilmiş filmleri gösteren sekme ekranı
 export default function KaydedilenlerEkrani({ navigation }) {
   const {
     kaydedilenFilmler,
@@ -29,94 +26,181 @@ export default function KaydedilenlerEkrani({ navigation }) {
     filmCikar,
   } = useKayitlar();
 
-  // Kaydedilmiş bir filme dokunulunca detay ekranına git
-  const filmDetayiniAc = (secilenFilm) => {
-    navigation.navigate('FilmDetay', { film: secilenFilm });
+  const { koyuMod, aktifTema, temaDegistir } = useTema();
+  const { renkler } = aktifTema;
+
+  const filmDetayiniAc = (film) => {
+    navigation.navigate('FilmDetay', { film });
   };
 
-  // Kaydedilen hiç film yoksa gösterilecek boş durum ekranı
-  const bosKayitBileseni = () => (
-    <View style={stiller.bosDurumKutusu}>
-      <View style={stiller.bosIkonKutusu}>
-        <FontAwesome5 name="bookmark" style={stiller.bosIkon} />
+  // Silerken "Emin misiniz?" onayı (Vazgeç'te kayıt korunur)
+  const silmeOnayiIste = (film) => {
+    Alert.alert(
+      'Filmi Çıkar',
+      `"${film.title}" filmini kaydedilenlerden çıkarmak istediğinize emin misiniz?`,
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: () => filmCikar(film.id),
+        },
+      ]
+    );
+  };
+
+  const bosEkran = () => (
+    <View style={stiller.bosKutu}>
+      <View
+        style={[
+          stiller.bosIkonKutusu,
+          { backgroundColor: renkler.rozetArkaPlani },
+        ]}
+      >
+        <FontAwesome5
+          name="bookmark"
+          style={[stiller.bosIkon, { color: renkler.birincil }]}
+        />
       </View>
-      <Text style={stiller.bosBaslik}>Henüz kaydedilen film yok</Text>
-      <Text style={stiller.bosAciklama}>
-        Beğendiğin filmlerin detay ekranındaki Kaydet butonuna dokunarak kendi
-        Ghibli arşivini oluşturabilirsin.
+      <Text style={[stiller.bosBaslik, { color: renkler.baslikMetni }]}>
+        Henüz kaydedilen film yok
+      </Text>
+      <Text style={[stiller.bosYazi, { color: renkler.altMetin }]}>
+        Film detay ekranındaki Kaydet butonuna basarak filmleri buraya
+        ekleyebilirsiniz.
       </Text>
       <Pressable
-        style={({ pressed }) => [
-          stiller.kesfetButonu,
-          pressed && stiller.butonBasili,
-        ]}
+        style={[stiller.kesfetButon, { backgroundColor: renkler.birincil }]}
         onPress={() => navigation.navigate('FilmListesi')}
       >
-        <FontAwesome5 name="film" style={stiller.kesfetIkon} />
-        <Text style={stiller.kesfetMetni}>Filmleri Keşfet</Text>
+        <FontAwesome5
+          name="film"
+          style={[stiller.kesfetIkon, { color: renkler.beyaz }]}
+        />
+        <Text style={[stiller.kesfetYazi, { color: renkler.beyaz }]}>
+          Filmleri Keşfet
+        </Text>
       </Pressable>
     </View>
   );
 
-  // Okuma hatası oluştuğunda ve liste boşsa tam ekran hata + Tekrar Dene göster
-  const okumaHatasiEkraniGoster =
-    Boolean(kayitHatasi) && kaydedilenFilmler.length === 0;
+  const okumaHatasiVar = Boolean(kayitHatasi) && kaydedilenFilmler.length === 0;
 
   return (
-    <SafeAreaView style={stiller.kapsayici} edges={['top', 'left', 'right']}>
-      {/* Sabit Üst Başlık (FilmListesiEkrani ile aynı tasarım dili) */}
-      <View style={stiller.ustBolum}>
-        <View style={stiller.rozetSatiri}>
-          <View style={stiller.rozet}>
-            <Text style={stiller.rozetMetni}>BSM447 · Koleksiyon</Text>
+    <SafeAreaView
+      style={[stiller.kapsayici, { backgroundColor: renkler.arkaPlan }]}
+      edges={['top', 'left', 'right']}
+    >
+      <View
+        style={[
+          stiller.ustBolum,
+          {
+            backgroundColor: renkler.arkaPlan,
+            borderBottomColor: renkler.sinir,
+          },
+        ]}
+      >
+        <View style={stiller.ustSatir}>
+          <View
+            style={[stiller.rozet, { backgroundColor: renkler.rozetArkaPlani }]}
+          >
+            <Text style={[stiller.rozetYazi, { color: renkler.birincil }]}>
+              Koleksiyonum
+            </Text>
           </View>
 
-          {!kayitlarYukleniyor && !okumaHatasiEkraniGoster && (
-            <Text style={stiller.sayacMetni}>{kaydedilenSayisi} kayıtlı film</Text>
-          )}
+          <View style={stiller.sagUstGrup}>
+            {!kayitlarYukleniyor && !okumaHatasiVar && (
+              <Text style={[stiller.sayac, { color: renkler.acikMetin }]}>
+                {kaydedilenSayisi} kayıt
+              </Text>
+            )}
+
+            <View style={stiller.temaAlani}>
+              <FontAwesome5
+                name={koyuMod ? 'moon' : 'sun'}
+                style={[stiller.temaIkon, { color: renkler.birincil }]}
+                solid
+              />
+              <Switch
+                value={koyuMod}
+                onValueChange={temaDegistir}
+                trackColor={{
+                  false: renkler.sinir,
+                  true: renkler.birincilKoyu,
+                }}
+                thumbColor={koyuMod ? renkler.birincil : renkler.kart}
+              />
+            </View>
+          </View>
         </View>
 
-        <Text style={stiller.baslik}>Kaydedilenler</Text>
-        <Text style={stiller.altBaslik}>
-          Cihazında kalıcı olarak saklanan Studio Ghibli filmlerin
+        <Text style={[stiller.baslik, { color: renkler.baslikMetni }]}>
+          Kaydedilenler
+        </Text>
+        <Text style={[stiller.altBaslik, { color: renkler.altMetin }]}>
+          Cihazda saklanan Studio Ghibli filmleri
         </Text>
       </View>
 
-      {/* Liste doluyken oluşan depolama yazma/silme hatası uyarı bandı */}
-      {Boolean(kayitHatasi) && !okumaHatasiEkraniGoster && (
-        <View style={stiller.uyariBandi}>
-          <FontAwesome5 name="exclamation-triangle" style={stiller.uyariIkon} />
-          <Text style={stiller.uyariMetni}>{kayitHatasi}</Text>
-          <Pressable
-            onPress={kayitHatasiniTemizle}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Uyarıyı kapat"
-          >
-            <FontAwesome5 name="times" style={stiller.uyariKapat} />
+      {Boolean(kayitHatasi) && !okumaHatasiVar && (
+        <View
+          style={[
+            stiller.uyariBandi,
+            {
+              backgroundColor: renkler.hataArkaPlan,
+              borderColor: renkler.hataSinir,
+            },
+          ]}
+        >
+          <FontAwesome5
+            name="exclamation-triangle"
+            style={[stiller.uyariIkon, { color: renkler.hataMetin }]}
+          />
+          <Text style={[stiller.uyariYazi, { color: renkler.hataMetin }]}>
+            {kayitHatasi}
+          </Text>
+          <Pressable onPress={kayitHatasiniTemizle}>
+            <FontAwesome5
+              name="times"
+              style={[stiller.uyariIkon, { color: renkler.hataMetin }]}
+            />
           </Pressable>
         </View>
       )}
 
-      {/* Yükleniyor / Depolama Okuma Hatası / Kayıt Listesi */}
       {kayitlarYukleniyor ? (
-        <View style={stiller.merkezDurum}>
-          <ActivityIndicator size="large" color={tema.renkler.birincil} />
-          <Text style={stiller.durumMetni}>Kayıtlar okunuyor...</Text>
+        <View style={stiller.merkez}>
+          <ActivityIndicator size="large" color={renkler.birincil} />
+          <Text style={[stiller.yukleniyorYazi, { color: renkler.altMetin }]}>
+            Kayıtlar okunuyor...
+          </Text>
         </View>
-      ) : okumaHatasiEkraniGoster ? (
-        <View style={stiller.merkezDurum}>
-          <View style={stiller.hataKutusu}>
-            <FontAwesome5 name="exclamation-circle" style={stiller.hataIkon} />
-            <Text style={stiller.hataMetni}>{kayitHatasi}</Text>
+      ) : okumaHatasiVar ? (
+        <View style={stiller.merkez}>
+          <View
+            style={[
+              stiller.hataKutusu,
+              {
+                backgroundColor: renkler.hataArkaPlan,
+                borderColor: renkler.hataSinir,
+              },
+            ]}
+          >
+            <FontAwesome5
+              name="exclamation-circle"
+              style={[stiller.hataIkon, { color: renkler.hataMetin }]}
+            />
+            <Text style={[stiller.hataYazi, { color: renkler.hataMetin }]}>
+              {kayitHatasi}
+            </Text>
             <Pressable
-              style={({ pressed }) => [
-                stiller.tekrarDeneButon,
-                pressed && stiller.butonBasili,
-              ]}
+              style={[stiller.hataButon, { backgroundColor: renkler.hataMetin }]}
               onPress={kayitlariYenidenYukle}
             >
-              <Text style={stiller.tekrarDeneMetni}>Tekrar Dene</Text>
+              <Text style={[stiller.kesfetYazi, { color: renkler.beyaz }]}>
+                Tekrar Dene
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -129,13 +213,13 @@ export default function KaydedilenlerEkrani({ navigation }) {
               film={item}
               kayitliMi
               dokunuldugunda={() => filmDetayiniAc(item)}
-              cikarildiginda={() => filmCikar(item.id)}
+              cikarildiginda={() => silmeOnayiIste(item)}
             />
           )}
-          ListEmptyComponent={bosKayitBileseni}
+          ListEmptyComponent={bosEkran}
           contentContainerStyle={[
-            stiller.listeIcerigi,
-            kaydedilenFilmler.length === 0 && stiller.bosListeIcerigi,
+            stiller.listeIcerik,
+            kaydedilenFilmler.length === 0 && stiller.bosListeIcerik,
           ]}
           showsVerticalScrollIndicator={false}
         />
@@ -147,185 +231,154 @@ export default function KaydedilenlerEkrani({ navigation }) {
 const stiller = StyleSheet.create({
   kapsayici: {
     flex: 1,
-    backgroundColor: tema.renkler.arkaPlan,
   },
   ustBolum: {
-    paddingHorizontal: tema.bosluk.orta,
-    paddingTop: tema.bosluk.ortaKucuk,
-    paddingBottom: tema.bosluk.orta,
-    backgroundColor: tema.renkler.arkaPlan,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: tema.renkler.sinir,
   },
-  rozetSatiri: {
+  ustSatir: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 4,
+  },
+  sagUstGrup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  temaAlani: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  temaIkon: {
+    fontSize: 14,
   },
   rozet: {
-    backgroundColor: tema.renkler.rozetArkaPlani,
     paddingVertical: 5,
     paddingHorizontal: 12,
-    borderRadius: tema.yaricap.tam,
+    borderRadius: 999,
   },
-  rozetMetni: {
-    color: tema.renkler.birincil,
-    fontSize: tema.yaziBoyutu.xKucuk,
+  rozetYazi: {
+    fontSize: 12,
     fontWeight: '700',
   },
-  sayacMetni: {
-    fontSize: tema.yaziBoyutu.kucuk,
+  sayac: {
+    fontSize: 13,
     fontWeight: '600',
-    color: tema.renkler.acikMetin,
   },
   baslik: {
-    fontSize: tema.yaziBoyutu.baslik,
+    fontSize: 26,
     fontWeight: '800',
-    color: tema.renkler.baslikMetni,
-    letterSpacing: -0.3,
     marginBottom: 4,
   },
   altBaslik: {
     fontSize: 14,
-    color: tema.renkler.altMetin,
-    lineHeight: 20,
   },
   uyariBandi: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginHorizontal: tema.bosluk.orta,
-    marginTop: tema.bosluk.ortaKucuk,
-    backgroundColor: tema.renkler.hataArkaPlan,
+    marginHorizontal: 16,
+    marginTop: 12,
     borderWidth: 1,
-    borderColor: tema.renkler.hataSinir,
-    borderRadius: tema.yaricap.kucuk,
+    borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
   uyariIkon: {
-    fontSize: 15,
-    color: tema.renkler.hataMetin,
-  },
-  uyariMetni: {
-    flex: 1,
-    fontSize: tema.yaziBoyutu.kucuk,
-    color: tema.renkler.hataMetin,
-    lineHeight: 19,
-  },
-  uyariKapat: {
     fontSize: 14,
-    color: tema.renkler.hataMetin,
   },
-  listeIcerigi: {
-    paddingHorizontal: tema.bosluk.orta,
-    paddingTop: tema.bosluk.orta,
-    paddingBottom: tema.bosluk.buyuk,
+  uyariYazi: {
+    flex: 1,
+    fontSize: 13,
   },
-  bosListeIcerigi: {
+  listeIcerik: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 24,
+  },
+  bosListeIcerik: {
     flexGrow: 1,
     justifyContent: 'center',
   },
-  merkezDurum: {
+  merkez: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: tema.bosluk.buyuk,
+    paddingHorizontal: 24,
   },
-  durumMetni: {
+  yukleniyorYazi: {
     marginTop: 12,
-    fontSize: tema.yaziBoyutu.normal,
-    color: tema.renkler.altMetin,
+    fontSize: 15,
   },
   hataKutusu: {
     width: '100%',
-    padding: tema.bosluk.orta,
-    borderRadius: tema.yaricap.buyuk,
+    padding: 16,
+    borderRadius: 16,
     alignItems: 'center',
-    backgroundColor: tema.renkler.hataArkaPlan,
     borderWidth: 1,
-    borderColor: tema.renkler.hataSinir,
   },
   hataIkon: {
     fontSize: 28,
-    color: tema.renkler.hataMetin,
     marginBottom: 8,
   },
-  hataMetni: {
-    ...tema.ortakMetin,
-    color: tema.renkler.hataMetin,
-    fontSize: tema.yaziBoyutu.normal,
+  hataYazi: {
+    textAlign: 'center',
+    fontSize: 15,
     lineHeight: 22,
   },
-  tekrarDeneButon: {
+  hataButon: {
     marginTop: 14,
     minHeight: 44,
     justifyContent: 'center',
-    paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: tema.yaricap.kucuk,
-    backgroundColor: tema.renkler.hataMetin,
+    borderRadius: 10,
   },
-  tekrarDeneMetni: {
-    color: tema.renkler.beyaz,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  bosDurumKutusu: {
+  bosKutu: {
     alignItems: 'center',
-    paddingHorizontal: tema.bosluk.buyuk,
-    paddingVertical: tema.bosluk.buyuk,
+    padding: 24,
   },
   bosIkonKutusu: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: tema.renkler.rozetArkaPlani,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
   },
   bosIkon: {
     fontSize: 28,
-    color: tema.renkler.birincil,
   },
   bosBaslik: {
     fontSize: 18,
     fontWeight: '700',
-    color: tema.renkler.baslikMetni,
     marginBottom: 8,
-    textAlign: 'center',
   },
-  bosAciklama: {
+  bosYazi: {
     fontSize: 14,
-    color: tema.renkler.altMetin,
     textAlign: 'center',
-    lineHeight: 21,
+    lineHeight: 20,
     marginBottom: 20,
   },
-  kesfetButonu: {
+  kesfetButon: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     minHeight: 44,
-    paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: tema.yaricap.kucuk,
-    backgroundColor: tema.renkler.birincil,
+    borderRadius: 10,
   },
   kesfetIkon: {
     fontSize: 14,
-    color: tema.renkler.beyaz,
   },
-  kesfetMetni: {
+  kesfetYazi: {
     fontSize: 14,
     fontWeight: '700',
-    color: tema.renkler.beyaz,
-  },
-  butonBasili: {
-    opacity: 0.85,
   },
 });
